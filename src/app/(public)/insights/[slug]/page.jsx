@@ -11,6 +11,8 @@ import { getSiteSettings } from "@/actions/settings";
 import GlareHover from '@/components/Glarehover'
 import PageTracker from "@/components/PageTracker";
 import { buildMetadata } from "@/lib/seo/metadata";
+import JsonLd from "@/components/seo/JsonLd";
+import { resolveInsightJsonLd } from "@/lib/schema/insight";
 
 export const revalidate = 300;
 // 1. DYNAMIC METADATA ENGINE
@@ -21,7 +23,7 @@ export async function generateMetadata({ params }) {
     const blog = await prisma.insight.findUnique({
       where: { slug }
     });
-    
+
     if (!blog) return {};
 
     return buildMetadata({
@@ -95,31 +97,26 @@ export default async function SingleBlogPage({ params }) {
 
   if (!blog) return notFound();
 
-  // Inject JSON-LD Schema
-  const jsonLd = blog.seoJsonLdSchema ? (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: blog.seoJsonLdSchema }}
-    />
-  ) : null;
+  // Build server-side JSON-LD Schema (@graph + auto-merged FAQPage from blog.faqs)
+  const schema = resolveInsightJsonLd(blog);
 
   // Format content to wrap any tables in responsive container
   const formattedContent = blog.content
     ? blog.content.replace(/<table(?:\s+[^>]*)?>[\s\S]*?<\/table>/gi, (match) => {
-        return `<div class="table-responsive-wrapper">${match}</div>`;
-      })
+      return `<div class="table-responsive-wrapper">${match}</div>`;
+    })
     : '';
 
   return (
     <main className="min-h-screen pt-2 pb-12">
       <PageTracker pageType="insight" />
-      {jsonLd}
+      <JsonLd data={schema} />
 
       <div className="container px-4 sm:px-6 lg:px-8">
 
         {/* HEADER SECTION - Seamless, No Border Box */}
         <div className="relative w-full mx-auto text-center pt-8 pb-6 mb-2 overflow-visible mt-2">
-          
+
           {/* Ambient Glow Orbs directly on the page background */}
           <div className="absolute inset-0 z-0 pointer-events-none flex justify-center">
             <div className="absolute top-[-20%] w-[120%] max-w-7xl h-[150%] bg-[radial-gradient(ellipse_at_top,var(--color-primary)_0%,transparent_60%)] opacity-[0.07] animate-pulse" />
@@ -130,7 +127,7 @@ export default async function SingleBlogPage({ params }) {
           {/* Side Energy Elements */}
           <div className="absolute top-1/2 left-0 md:left-[5%] -translate-y-1/2 w-32 h-64 bg-primary/20 blur-[80px] animate-[pulse_4s_ease-in-out_infinite] pointer-events-none" />
           <div className="absolute top-1/2 left-[2%] md:left-[8%] -translate-y-1/2 w-0.5 h-32 bg-gradient-to-b from-transparent via-primary/80 to-transparent opacity-70 animate-[fade-in-left_1s_ease-out] pointer-events-none" />
-          
+
           <div className="absolute top-1/2 right-0 md:right-[5%] -translate-y-1/2 w-32 h-64 bg-secondary/20 blur-[80px] animate-[pulse_5s_ease-in-out_infinite_reverse] pointer-events-none" />
           <div className="absolute top-1/2 right-[2%] md:right-[8%] -translate-y-1/2 w-0.5 h-32 bg-gradient-to-b from-transparent via-secondary/80 to-transparent opacity-70 animate-[fade-in-right_1s_ease-out] pointer-events-none" />
 
@@ -141,7 +138,7 @@ export default async function SingleBlogPage({ params }) {
                 {blog.category}
               </Link>
             )}
-            
+
             <h1 className="text-4xl md:text-6xl lg:text-[5rem] font-display font-extrabold tracking-[-0.03em] leading-[1.05] mb-8 z-10 text-balance max-w-5xl text-transparent bg-clip-text bg-gradient-to-r from-primary via-on-surface to-secondary drop-shadow-lg">
               {blog.title}
             </h1>
@@ -156,9 +153,9 @@ export default async function SingleBlogPage({ params }) {
                   <span className="font-bold uppercase tracking-wider">{blog.customAuthor || (blog.author ? `${blog.author.firstName} ${blog.author.lastName}`.trim() : 'Subham Sarkar')}</span>
                 </span>
               </span>
-              
+
               <span className="text-surface-container-highest w-1.5 h-1.5 rounded-full bg-surface-container-highest"></span>
-              
+
               <span className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center shadow-inner border border-surface-container-highest shrink-0">
                   <svg className="w-4 h-4 text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
@@ -174,7 +171,7 @@ export default async function SingleBlogPage({ params }) {
           <div className="max-w-6xl mx-auto relative mb-12 z-10">
             {/* Ambient Image Glow */}
             <div className="absolute inset-0 bg-gradient-to-b from-primary/15 to-secondary/15 rounded-[3rem] blur-3xl -z-10 animate-pulse" />
-            
+
             {/* Floating 'Read Time' Badge */}
             <div className="absolute -top-6 right-8 md:-top-8 md:right-16 z-20 animate-[bounce_4s_infinite_ease-in-out]">
               <div className="bg-surface-container/60 backdrop-blur-xl border border-surface-container-highest px-6 py-3 rounded-2xl shadow-xl flex items-center gap-3">

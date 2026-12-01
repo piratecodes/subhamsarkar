@@ -10,6 +10,7 @@ import toast from 'react-hot-toast';
 import dynamic from 'next/dynamic';
 import ImageCropperModal from '../shared/ImageCropperModal';
 import { uploadMedia, deleteMediaFiles } from '@/actions/media';
+import { buildInsightAutoGraph, formatKolkataIsoDate } from '@/lib/schema/insight';
 
 const JoditEditor = dynamic(() => import('jodit-react'), { ssr: false });
 
@@ -188,65 +189,34 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
         }
       }
 
-      // 3. JSON-LD Schema
+      // 3. JSON-LD Schema (@graph: WebPage + Article + BreadcrumbList)
+      // FAQs are automatically sanitized and merged server-side unless an FAQPage node is added manually.
       if (!touchedFields.seoJsonLdSchema) {
-        const authorName = prev.customAuthor || "Subham";
+        const authorName = prev.customAuthor || "Subham Sarkar";
         const currentMetaDesc = updated.seoMetaDescription !== undefined ? updated.seoMetaDescription : prev.seoMetaDescription;
         const currentMetaTitle = updated.seoMetaTitle !== undefined ? updated.seoMetaTitle : prev.seoMetaTitle;
-        const formatKolkataDate = (d) => {
-          const date = new Date(d);
-          const pad = (n) => String(n).padStart(2, "0");
-          const utc = date.getTime() + (date.getTimezoneOffset() * 60000);
-          const kolkata = new Date(utc + (3600000 * 5.5));
-          const YYYY = kolkata.getFullYear();
-          const MM = pad(kolkata.getMonth() + 1);
-          const DD = pad(kolkata.getDate());
-          const HH = pad(kolkata.getHours());
-          const mm = pad(kolkata.getMinutes());
-          const ss = pad(kolkata.getSeconds());
-          return `${YYYY}-${MM}-${DD}T${HH}:${mm}:${ss}+05:30`;
-        };
-        const datePublished = formatKolkataDate(insight?.createdAt ? insight.createdAt : new Date());
-        const dateModified = formatKolkataDate(new Date());
-        
-        // Use a placeholder for the schema if the image is pending upload. 
+        const datePublished = formatKolkataIsoDate(insight?.createdAt ? insight.createdAt : new Date());
+        const dateModified = formatKolkataIsoDate(new Date());
+
+        // Use a placeholder for the schema if the image is pending upload.
         // The server action will automatically replace this placeholder with the true, final generated URL!
-        const imageUrl = (prev.coverImage && prev.coverImage.startsWith('data:')) 
+        const imageUrl = (prev.coverImage && prev.coverImage.startsWith('data:'))
           ? "__IMAGE_URL_PLACEHOLDER__"
           : (prev.coverImage || "");
 
-        const schemaObj = {
-          "@context": "https://schema.org",
-          "@type": "Article",
-          "headline": currentMetaTitle || prev.title,
-          "image": imageUrl ? [imageUrl] : [],
-          "author": {
-            "@type": "Person",
-            "name": authorName,
-            "url": "https://subhamsarkar.dev",
-            "sameAs": [
-              "https://linkedin.com/in/subhamsarkar99",
-              "https://github.com/piratecodes",
-              "https://instagram.com/subhamsarkar99"
-            ]
-          },
-          "publisher": {
-            "@type": "Person",
-            "name": "Subham Sarkar",
-            "url": "https://subhamsarkar.dev",
-            "image": "https://subhamsarkar.dev/myimage_web.png"
-          },
-          "datePublished": datePublished,
-          "dateModified": dateModified,
-          "description": currentMetaDesc || "",
-          "mainEntityOfPage": {
-            "@type": "WebPage",
-            "@id": prev.seoCanonicalUrl || `https://subhamsarkar.dev/insights/${prev.slug || ''}`
-          },
-          "url": prev.seoCanonicalUrl || `https://subhamsarkar.dev/insights/${prev.slug || ''}`,
-          "articleSection": prev.category || "",
-          "inLanguage": "en"
-        };
+        const schemaObj = buildInsightAutoGraph({
+          title: prev.title,
+          headline: currentMetaTitle || prev.title,
+          description: currentMetaDesc || "",
+          slug: prev.slug || "",
+          canonicalUrl: prev.seoCanonicalUrl || "",
+          imageUrl,
+          authorName,
+          category: prev.category || "",
+          keywords: prev.seoMetaKeywords || "",
+          datePublished,
+          dateModified,
+        });
 
         const newSchemaStr = JSON.stringify(schemaObj, null, 2);
         if (newSchemaStr !== prev.seoJsonLdSchema) {
@@ -257,7 +227,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
 
       return changed ? updated : prev;
     });
-  }, [formData.title, formData.content, formData.coverImage, formData.slug, formData.category, formData.customAuthor, formData.seoCanonicalUrl, formData.seoMetaTitle, formData.seoMetaDescription, touchedFields, insight]);
+  }, [formData.title, formData.content, formData.coverImage, formData.slug, formData.category, formData.customAuthor, formData.seoCanonicalUrl, formData.seoMetaTitle, formData.seoMetaDescription, formData.seoMetaKeywords, touchedFields, insight]);
 
     const joditConfig = useMemo(() => ({
     readonly: false,
@@ -812,6 +782,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
                             </div>
                           </div>
                           <textarea value={formData.seoJsonLdSchema} onChange={e => { setFormData({...formData, seoJsonLdSchema: e.target.value}); if (!touchedFields.seoJsonLdSchema) setTouchedFields(prev => ({...prev, seoJsonLdSchema: true})); }} className="w-full p-3 border border-outline/20 rounded-xl font-mono text-[11px] h-48 bg-[#0d1117] text-[#7ee787] focus:border-primary focus:outline-none leading-relaxed" placeholder='{ "@context": "https://schema.org"... }' />
+                          <p className="text-[10px] font-bold uppercase tracking-widest text-secondary mt-2">FAQs from the Content tab are automatically merged into @graph on the server unless you add an FAQPage node manually.</p>
                         </motion.div>
 
                         <motion.div variants={itemVariants} className="flex items-center gap-3 p-4 bg-error/5 rounded-xl border border-error/20">

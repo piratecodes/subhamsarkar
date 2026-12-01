@@ -49,7 +49,7 @@ export default function AuthorBio({ customAuthor, author, settings }) {
                   alt={`${authorName}, software architect and full-stack developer`}
                   fill
                   sizes="(max-width: 640px) 150px, (max-width: 768px) 180px, 200px"
-                  className="object-cover object-top filter contrast-[1.05] grayscale-[15%] group-hover:grayscale-0 transition-all duration-500"
+                  className="object-cover object-top filter contrast-[1.05] grayscale-15 group-hover:grayscale-0 transition-all duration-500"
                 />
                 {/* Subtle vignette gradient overlay at bottom of portrait */}
                 <div className="absolute inset-0 bg-linear-to-t from-black/40 via-transparent to-transparent pointer-events-none" />
@@ -87,8 +87,8 @@ export default function AuthorBio({ customAuthor, author, settings }) {
             </div>
 
             <h3 className="text-2xl sm:text-3xl font-display font-extrabold text-on-surface tracking-tight">
-              <Link href="/about" itemProp="name" className="hover:text-primary transition-colors">
-                {authorName}
+              <Link href="/about" className="hover:text-primary transition-colors">
+                <span itemProp="name">{authorName}</span>
               </Link>
             </h3>
 
