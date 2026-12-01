@@ -6,7 +6,7 @@ import { getInsightsPageSchema } from "@/lib/schema/page";
 import { buildMetadata } from "@/lib/seo/metadata";
 
 export const metadata = buildMetadata({
-  title: "Industry Insights | Subham Sarkar",
+  title: "Industry Insights",
   description: "Practical engineering guides on custom ERP, CRM, full-stack web and mobile apps, and application security for growing businesses in India by Subham Sarkar.",
   canonical: "/insights",
 });
