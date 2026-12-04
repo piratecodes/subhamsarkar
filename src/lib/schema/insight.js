@@ -303,6 +303,7 @@ export function buildInsightAutoGraph({
       "@id": `${BASE_URL}/#person`,
       name: "Subham Sarkar",
       url: BASE_URL,
+      image: `${BASE_URL}/myimage_web.png`,
     },
     datePublished: datePublished || formatKolkataIsoDate(),
     dateModified: dateModified || formatKolkataIsoDate(),
