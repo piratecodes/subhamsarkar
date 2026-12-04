@@ -241,6 +241,11 @@ function buildAuthorNode(authorName) {
       "@id": `${BASE_URL}/#person`,
       name: "Subham Sarkar",
       url: BASE_URL,
+      sameAs: [
+        "https://linkedin.com/in/subhamsarkar99",
+        "https://github.com/piratecodes",
+        "https://instagram.com/subhamsarkar99",
+      ],
     };
   }
   return {
