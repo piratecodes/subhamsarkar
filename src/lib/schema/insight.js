@@ -1,4 +1,6 @@
-export const BASE_URL = "https://subhamsarkar.dev";
+import { BASE_URL, PERSON_SAME_AS } from "./base.js";
+
+export { BASE_URL };
 
 const ALLOWED_FAQ_TAGS = new Set([
   "a",
@@ -241,11 +243,7 @@ function buildAuthorNode(authorName) {
       "@id": `${BASE_URL}/#person`,
       name: "Subham Sarkar",
       url: BASE_URL,
-      sameAs: [
-        "https://linkedin.com/in/subhamsarkar99",
-        "https://github.com/piratecodes",
-        "https://instagram.com/subhamsarkar99",
-      ],
+      sameAs: PERSON_SAME_AS,
     };
   }
   return {

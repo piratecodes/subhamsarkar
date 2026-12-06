@@ -6,14 +6,17 @@
 
 export const BASE_URL = "https://subhamsarkar.dev";
 
+export const PERSON_SAME_AS = [
+  "https://github.com/piratecodes",
+  "https://linkedin.com/in/subhamsarkar99",
+  "https://instagram.com/subhamsarkar99",
+  "https://medium.com/@subhamsarkar99"
+];
+
 export const AREA_SERVED = [ { "@type": "Country", name: "India" }, "Worldwide" ];
 
 export function getPersonSchema(settings) {
-  const sameAs = [
-    "https://github.com/piratecodes",
-    "https://linkedin.com/in/subhamsarkar99",
-    "https://instagram.com/subhamsarkar99"
-  ];
+  const sameAs = [...PERSON_SAME_AS];
 
   const xCandidate = settings?.twitter || settings?.x;
   if (xCandidate && typeof xCandidate === "string" && xCandidate.trim()) {
@@ -61,6 +64,7 @@ export function getPersonSchema(settings) {
       "Application Security Audit",
       "Application Security & Vulnerability Assessment",
       "AI Agent Integration",
+      "Business Automation with AI",
       "Legacy System Migration",
       "Full-Stack Development",
       "System Engineering"
