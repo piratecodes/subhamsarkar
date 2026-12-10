@@ -1,6 +1,6 @@
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -28,3 +28,11 @@ If there is a global background color for the application, first define it in `g
 6. **Reference Code**: When provided with reference code or designs, do not blindly copy and paste. Treat them as conceptual ideas and implement them strictly according to these project rules and design system guidelines.
 7. **Font Management**: Text fonts (Inter, Space Grotesk) must be instantiated directly inside `layout.jsx` using `next/font/google` and injected into the `<body>` classname as CSS variables so they can be accessed globally via Tailwind utility classes. However, icon fonts (like Material Symbols) cannot be loaded via `next/font/google` due to Next.js compilation limits with Google's variable axes. Icon fonts must be loaded via standard `<link>` tags in the `<head>` of `layout.jsx`. Do not `export` fonts from `layout.jsx`, and do not import font variables into individual components.
 8. **Icon Usage**: Do not use `material-symbols-outlined`. Instead, always use `lucide-react` for standard UI icons and `react-icons` for social media or brand icons.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

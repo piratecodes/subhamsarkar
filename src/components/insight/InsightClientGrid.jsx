@@ -1,24 +1,19 @@
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import GlareHover from '@/components/Glarehover'
 
-export default function InsightClientGrid({ initialBlogs, categories, searchParams: propSearchParams }) {
+function InsightClientGridContent({ initialBlogs, categories }) {
   const router = useRouter();
-
-  const getInitialCategory = () => {
-    if (typeof window !== 'undefined') {
-      return new URLSearchParams(window.location.search).get('category') || '';
-    }
-    return propSearchParams?.category || '';
-  };
+  const urlSearchParams = useSearchParams();
+  const urlCategory = urlSearchParams?.get('category') || '';
 
   const [searchTerm, setSearchTerm] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState(getInitialCategory);
+  const [selectedCategory, setSelectedCategory] = useState(urlCategory);
 
   // Debounce search input
   useEffect(() => {
@@ -28,15 +23,10 @@ export default function InsightClientGrid({ initialBlogs, categories, searchPara
     return () => clearTimeout(delayDebounceFn);
   }, [searchTerm]);
 
-  // Sync state with URL
+  // Sync state with URL parameter changes (e.g. browser back/forward)
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const cat = new URLSearchParams(window.location.search).get('category') || '';
-      if (cat !== selectedCategory) {
-        setSelectedCategory(cat);
-      }
-    }
-  }, [selectedCategory]);
+    setSelectedCategory(urlCategory);
+  }, [urlCategory]);
 
   const handleCategorySelect = (cat) => {
     setSelectedCategory(cat);
@@ -361,5 +351,13 @@ export default function InsightClientGrid({ initialBlogs, categories, searchPara
 
       </div>
     </div>
+  );
+}
+
+export default function InsightClientGrid(props) {
+  return (
+    <Suspense fallback={null}>
+      <InsightClientGridContent {...props} />
+    </Suspense>
   );
 }

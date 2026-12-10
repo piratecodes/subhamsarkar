@@ -1,14 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import webpush from 'web-push';
 import { verifyAdminSession } from '@/actions/auth';
 import { revalidatePath } from 'next/cache';
-
-webpush.setVapidDetails(
-  "mailto:contact@subhamsarkar.dev",
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
-  process.env.VAPID_PRIVATE_KEY
-);
+import { processPushQueue } from '@/lib/pushProcessor';
 
 export async function POST(request) {
   try {
@@ -44,10 +38,11 @@ export async function POST(request) {
       }
     });
 
-    // If it's an immediate broadcast, trigger the processor async
+    // If it's an immediate broadcast, trigger the shared processor directly in the background
     if (!scheduledFor) {
-      // Fire and forget
-      fetch(new URL('/api/cron/queue-processor', request.url).toString()).catch(console.error);
+      processPushQueue().catch((err) =>
+        console.error('Background immediate push dispatch error:', err)
+      );
     }
 
     revalidatePath('/sudo/notifications');

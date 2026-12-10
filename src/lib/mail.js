@@ -113,7 +113,7 @@ export const sendPasswordResetEmail = async (email, resetToken, hostUrl) => {
 </div>
 <div class="flex items-center justify-between pt-0.5">
 <span class="text-[#706E6B]">Link Validity</span>
-<span class="font-medium text-[#953918]">Expires in 30 minutes</span>
+<span class="font-medium text-[#953918]">Expires in 15 minutes</span>
 </div>
 </div>
 </div>
@@ -440,5 +440,103 @@ export const sendSecurityAlertEmail = async ({ ip, reason, identifier, userAgent
     html,
   }).catch((err) => {
     console.error("[Security Mail] Failed to dispatch security alert email:", err.message);
+  });
+};
+
+export const sendSecurityDigestEmail = async ({
+  windowHours = 24,
+  totalHoneypotProbes = 0,
+  totalQuarantines = 0,
+  totalRateLimit429 = 0,
+  uniqueIps = 0,
+  topPaths = [],
+  topCountries = [],
+  recentBans = [],
+}) => {
+  const adminEmail = process.env.SECURITY_ALERT_EMAIL || process.env.EMAIL_USER || "contact@subhamsarkar.dev";
+
+  const pathRows = topPaths.length
+    ? topPaths
+        .map(
+          (p) =>
+            `<div class="row"><span class="label">${p.path}</span><span class="val">${p.count} hit(s)</span></div>`
+        )
+        .join("")
+    : `<div class="row"><span class="label">No targeted paths logged</span><span class="val">0</span></div>`;
+
+  const banRows = recentBans.length
+    ? recentBans
+        .slice(0, 15)
+        .map(
+          (b) =>
+            `<div class="row"><span class="label">${b.ipAddress} (${b.country || "Global"})</span><span class="val">${b.reason}</span></div>`
+        )
+        .join("")
+    : `<div class="row"><span class="label">No new quarantines in window</span><span class="val">0</span></div>`;
+
+  const countryList = topCountries.length
+    ? topCountries.map((c) => `${c.country} (${c.count})`).join(", ")
+    : "None";
+
+  const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #0b0d13; color: #e2e8f0; margin: 0; padding: 24px; }
+    .card { max-width: 600px; margin: 0 auto; background: #131722; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .header { background: rgba(149, 57, 24, 0.2); border-bottom: 1px solid rgba(149, 57, 24, 0.3); padding: 24px; text-align: center; }
+    .badge { display: inline-block; background: #953918; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: 0.15em; text-transform: uppercase; padding: 4px 12px; border-radius: 9999px; margin-bottom: 8px; }
+    h2 { margin: 0; color: #ffffff; font-size: 20px; font-weight: 900; }
+    .body { padding: 24px; font-size: 13px; line-height: 1.6; color: #94a3b8; }
+    .grid { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 12px; padding: 16px; margin: 14px 0; font-family: monospace; }
+    .row { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 12px; }
+    .row:last-child { margin-bottom: 0; }
+    .label { color: #94a3b8; word-break: break-all; }
+    .val { color: #f1f5f9; font-weight: bold; text-align: right; }
+    .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: #cbd5e1; font-weight: 700; margin-top: 18px; }
+    .footer { text-align: center; padding: 16px; font-size: 11px; color: #475569; border-top: 1px solid rgba(255, 255, 255, 0.05); }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <span class="badge">${windowHours}-Hour Perimeter Summary</span>
+      <h2>Firewall &amp; Honeypot Digest</h2>
+    </div>
+    <div class="body">
+      <p>Automated ${windowHours}-hour security digest for <strong>subhamsarkar.dev</strong>:</p>
+      <div class="grid">
+        <div class="row"><span class="label">Honeypot Probes:</span><span class="val">${totalHoneypotProbes}</span></div>
+        <div class="row"><span class="label">Quarantined IPs:</span><span class="val">${totalQuarantines}</span></div>
+        <div class="row"><span class="label">Rate-Limit (429) Blocks:</span><span class="val">${totalRateLimit429}</span></div>
+        <div class="row"><span class="label">Unique Attacker IPs:</span><span class="val">${uniqueIps}</span></div>
+        <div class="row"><span class="label">Top Source Countries:</span><span class="val">${countryList}</span></div>
+      </div>
+
+      <div class="section-title">Top Probed Honeypot Paths</div>
+      <div class="grid">${pathRows}</div>
+
+      <div class="section-title">Recent Quarantined IPs</div>
+      <div class="grid">${banRows}</div>
+
+      <p style="font-size: 11px; color: #64748b; margin-top: 16px;">
+        Inspect live Token Bucket utilization and logs at <strong>/sudo/security</strong>.
+      </p>
+    </div>
+    <div class="footer">
+      subhamsarkar.dev • Scheduled 24-Hour Security Digest
+    </div>
+  </div>
+</body>
+</html>
+  `;
+
+  return sendEmail({
+    to: adminEmail,
+    subject: `[SECURITY DIGEST] ${totalHoneypotProbes} Honeypot Probes, ${totalQuarantines} Bans (${windowHours}h)`,
+    text: `24h Security Digest: ${totalHoneypotProbes} honeypot probes, ${totalQuarantines} quarantines, ${totalRateLimit429} rate limits across ${uniqueIps} unique IPs.`,
+    html,
   });
 };

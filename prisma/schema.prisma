@@ -94,6 +94,7 @@ model Insight {
   seoCanonicalUrl    String?
   seoIsNoIndex       Boolean  @default(false)
   seoJsonLdSchema    String?  @db.Text
+  assignedServices   Json?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
   author             User?    @relation(fields: [authorId], references: [id])
@@ -278,4 +279,27 @@ model BlockedIp {
   updatedAt    DateTime  @updatedAt
 
   @@index([ipAddress, blockedUntil])
+}
+
+model RateLimitBucket {
+  bucketKey    String   @id
+  tier         String
+  ipAddress    String
+  tokens       Float
+  capacity     Int
+  refillPerSec Float
+  lastRefillAt DateTime @default(now())
+  consumed     Int      @default(0)
+  throttled    Int      @default(0)
+  updatedAt    DateTime @updatedAt
+
+  @@index([tier, updatedAt])
+  @@index([ipAddress])
+}
+
+model SecurityDigestState {
+  id                Int       @id @default(1)
+  lastDigestAt      DateTime?
+  emergencyAlertMap Json?
+  updatedAt         DateTime  @updatedAt
 }

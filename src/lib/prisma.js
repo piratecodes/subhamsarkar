@@ -3,7 +3,7 @@ import { PrismaClient } from "@prisma/client";
 const globalForPrisma = globalThis;
 
 const hasReadTime = !!globalForPrisma.prisma?.insight?.fields?.readTime;
-const hasSecurityModels = !!globalForPrisma.prisma?.blockedIp;
+const hasSecurityModels = !!globalForPrisma.prisma?.blockedIp && !!globalForPrisma.prisma?.rateLimitBucket && !!globalForPrisma.prisma?.securityDigestState;
 
 export const prisma = (globalForPrisma.prisma && hasReadTime && hasSecurityModels) 
   ? globalForPrisma.prisma 

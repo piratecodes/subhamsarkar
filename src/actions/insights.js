@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { verifySession, verifyAdminSession } from "./auth";
 import { revalidatePath } from "next/cache";
 import { deleteMediaFiles } from "./media";
+import { parseAssignedServices, SERVICE_ROUTES } from "@/data/serviceOptions";
 import fs from 'fs/promises';
 import path from 'path';
 import crypto from 'crypto';
@@ -113,6 +114,8 @@ export async function createInsight(data) {
       }
     }
 
+    const cleanAssignedServices = parseAssignedServices(data.assignedServices);
+
     const createData = {
       title: data.title,
       slug: data.slug,
@@ -122,6 +125,7 @@ export async function createInsight(data) {
       coverImage: finalImageUrl,
       coverImageAlt: data.coverImageAlt || null,
       category: data.category || null,
+      assignedServices: cleanAssignedServices,
       customAuthor: data.customAuthor || null,
       authorId: session.userId,
       isPublished: data.isPublished,
@@ -141,10 +145,14 @@ export async function createInsight(data) {
       data: createData
     });
     
+    revalidatePath("/");
     revalidatePath("/sudo/insights");
     revalidatePath("/insights");
     revalidatePath("/rss.xml");
     revalidatePath("/sitemap.xml");
+    for (const route of SERVICE_ROUTES) {
+      revalidatePath(route);
+    }
     if (insight.slug) {
       revalidatePath(`/insights/${insight.slug}`);
     }
@@ -202,6 +210,8 @@ export async function updateInsight(id, data) {
       }
     }
 
+    const cleanAssignedServices = parseAssignedServices(data.assignedServices);
+
     const updateData = {
       title: data.title,
       slug: data.slug,
@@ -211,6 +221,7 @@ export async function updateInsight(id, data) {
       coverImage: finalImageUrl,
       coverImageAlt: data.coverImageAlt || null,
       category: data.category || null,
+      assignedServices: cleanAssignedServices,
       customAuthor: data.customAuthor || null,
       authorId: session.userId,
       isPublished: data.isPublished,
@@ -231,10 +242,14 @@ export async function updateInsight(id, data) {
       data: updateData
     });
     
+    revalidatePath("/");
     revalidatePath("/sudo/insights");
     revalidatePath("/insights");
     revalidatePath("/rss.xml");
     revalidatePath("/sitemap.xml");
+    for (const route of SERVICE_ROUTES) {
+      revalidatePath(route);
+    }
     if (insight.slug) {
       revalidatePath(`/insights/${insight.slug}`);
     }
@@ -263,10 +278,14 @@ export async function deleteInsight(id) {
       await deleteMediaFiles([insight.coverImage]);
     }
 
+    revalidatePath("/");
     revalidatePath("/sudo/insights");
     revalidatePath("/insights");
     revalidatePath("/rss.xml");
     revalidatePath("/sitemap.xml");
+    for (const route of SERVICE_ROUTES) {
+      revalidatePath(route);
+    }
     if (insight?.slug) {
       revalidatePath(`/insights/${insight.slug}`);
     }

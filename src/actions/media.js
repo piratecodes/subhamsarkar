@@ -2,6 +2,16 @@
 
 import cloudinary, { getCloudinaryFolder, destroyCloudinaryImage } from "@/lib/cloudinary";
 
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB limit
+const ALLOWED_IMAGE_MIMES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+]);
+
 export async function uploadMedia(formData) {
   try {
     const session = await import('./auth').then(m => m.verifyAdminSession());
@@ -13,17 +23,34 @@ export async function uploadMedia(formData) {
       return { success: false, error: "No file provided" };
     }
 
+    if (!ALLOWED_IMAGE_MIMES.has(file.type)) {
+      return {
+        success: false,
+        error: "Unsupported file format. Only JPEG, PNG, WebP, GIF, and AVIF images are allowed.",
+      };
+    }
+
+    if (typeof file.size === "number" && (file.size <= 0 || file.size > MAX_UPLOAD_BYTES)) {
+      return {
+        success: false,
+        error: "Image size must be between 1 byte and 10 MB.",
+      };
+    }
+
     const buffer = Buffer.from(await file.arrayBuffer());
+    if (buffer.length > MAX_UPLOAD_BYTES) {
+      return { success: false, error: "Image exceeds 10 MB maximum upload limit." };
+    }
     
     // Convert to base64 Data URI for Cloudinary
     const base64Str = buffer.toString('base64');
-    const dataUri = `data:${file.type || 'image/jpeg'};base64,${base64Str}`;
+    const dataUri = `data:${file.type};base64,${base64Str}`;
 
     const cloudinaryFolder = getCloudinaryFolder(folder);
 
     const uploadResponse = await cloudinary.uploader.upload(dataUri, {
       folder: cloudinaryFolder,
-      resource_type: "auto",
+      resource_type: "image",
     });
 
     return { success: true, url: uploadResponse.secure_url };

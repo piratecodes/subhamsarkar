@@ -1,3 +1,5 @@
+import { execSync } from 'node:child_process';
+
 const isProd = process.env.NODE_ENV === 'production';
 const ContentSecurityPolicy = `
   default-src 'self';
@@ -63,6 +65,33 @@ const nextConfig = {
               source: '/(.*)',
               headers: securityHeaders,
           },
+          {
+              source: '/icons/:path*',
+              headers: [
+                  {
+                      key: 'Cache-Control',
+                      value: 'public, max-age=31536000, immutable',
+                  },
+              ],
+          },
+          {
+              source: '/splash/:path*',
+              headers: [
+                  {
+                      key: 'Cache-Control',
+                      value: 'public, max-age=31536000, immutable',
+                  },
+              ],
+          },
+          {
+              source: '/~subhamsarkar.dev/:path*',
+              headers: [
+                  {
+                      key: 'Cache-Control',
+                      value: 'public, max-age=31536000, immutable',
+                  },
+              ],
+          },
       ]
   },
   async redirects() {
@@ -100,15 +129,23 @@ const nextConfig = {
   productionBrowserSourceMaps: false,
   useFileSystemPublicRoutes: true,
   poweredByHeader: false,
-  allowedDevOrigins: [
-    'a5f1-2a09-bac1-3680-00-10c-35.ngrok-free.app'
-  ],
+  allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS
+    ? process.env.ALLOWED_DEV_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean)
+    : [],
   experimental: {
     optimizePackageImports: ['lucide-react', 'recharts', 'date-fns', '@headlessui/react', 'framer-motion'],
   },
   generateBuildId: async () => {
-      // You can, for example, get the latest git commit hash here
-      return '2.5.2'
+    if (process.env.BUILD_ID?.trim()) {
+      return process.env.BUILD_ID.trim();
+    }
+    try {
+      return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+        .toString()
+        .trim();
+    } catch {
+      return `build-${Date.now()}`;
+    }
   },
 };
 

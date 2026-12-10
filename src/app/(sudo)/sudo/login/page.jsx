@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { login, resetPasswordRequest } from "@/actions/auth";
+import { login, resetPasswordRequest, getLoginAttemptStatus } from "@/actions/auth";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, ArrowRight, Loader2, KeyRound, Fingerprint } from "lucide-react";
+import { Lock, Mail, ArrowRight, Loader2, KeyRound, Fingerprint, Eye, EyeOff, ShieldAlert, ShieldCheck } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { motion, AnimatePresence, useMotionValue, useTransform } from "framer-motion";
 import Image from "next/image";
@@ -46,6 +46,10 @@ export default function SudoLogin() {
   const [isLoading, setIsLoading] = useState(false);
   const [view, setView] = useState("login");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [attemptStatus, setAttemptStatus] = useState(null);
+  const [cooldownSec, setCooldownSec] = useState(0);
+  const [formError, setFormError] = useState("");
 
   // 3D Magnetic Glass Effect
   const x = useMotionValue(0);
@@ -69,6 +73,12 @@ export default function SudoLogin() {
 
   const scrambledTitle = useScrambleText("SUBHAMSARKAR.DEV", isMounted);
 
+  const refreshAttemptStatus = async () => {
+    const status = await getLoginAttemptStatus();
+    setAttemptStatus(status);
+    setCooldownSec(status?.retryAfterSeconds || 0);
+  };
+
   useEffect(() => {
     setIsMounted(true);
     setParticles(Array.from({ length: 15 }).map((_, i) => ({
@@ -79,11 +89,27 @@ export default function SudoLogin() {
       duration: Math.random() * 20 + 10,
       delay: Math.random() * 5
     })));
+    refreshAttemptStatus();
   }, []);
+
+  useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const timer = setInterval(() => {
+      setCooldownSec((prev) => {
+        if (prev <= 1) {
+          refreshAttemptStatus();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldownSec]);
 
   async function handleLogin(e) {
     e.preventDefault();
     setIsLoading(true);
+    setFormError("");
 
     const formData = new FormData(e.currentTarget);
     const result = await login(formData);
@@ -93,6 +119,8 @@ export default function SudoLogin() {
       router.push("/sudo");
     } else {
       toast.error(result.error);
+      setFormError(result.error);
+      await refreshAttemptStatus();
       setIsLoading(false);
     }
   }
@@ -253,15 +281,73 @@ export default function SudoLogin() {
                   </div>
                   <input
                     name="password"
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Security Passkey"
-                    className="block w-full pl-12 pr-4 py-3.5 border border-outline/20 rounded-2xl bg-surface-container/50 text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 focus:bg-surface-container transition-all shadow-inner backdrop-blur-sm cursor-text"
+                    className="block w-full pl-12 pr-12 py-3.5 border border-outline/20 rounded-2xl bg-surface-container/50 text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 focus:bg-surface-container transition-all shadow-inner backdrop-blur-sm cursor-text"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute inset-y-0 right-0 pr-4 flex items-center text-on-surface-variant/60 hover:text-primary transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
                 </div>
               </div>
+
+              {/* Attempt Limit & Lockout Telemetry Pill */}
+              {attemptStatus && (
+                <div className={`rounded-2xl border px-3.5 py-2.5 text-xs flex items-center justify-between gap-3 ${
+                  attemptStatus.isBlocked || attemptStatus.attemptsRemaining === 0
+                    ? "bg-error/10 border-error/30 text-error"
+                    : attemptStatus.attemptsRemaining <= 2
+                      ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
+                      : "bg-surface-container/60 border-outline/15 text-on-surface-variant"
+                }`}>
+                  <div className="flex items-center gap-2 min-w-0">
+                    {attemptStatus.isBlocked || attemptStatus.attemptsRemaining === 0 ? (
+                      <ShieldAlert className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
+                    )}
+                    <div className="truncate font-mono text-[11px] font-bold">
+                      {attemptStatus.isBlocked ? (
+                        <span>Locked ({attemptStatus.blockedMinutes}m remaining)</span>
+                      ) : attemptStatus.attemptsRemaining === 0 ? (
+                        <span>Cooldown active · Retry in {cooldownSec}s</span>
+                      ) : attemptStatus.whitelisted ? (
+                        <span>{attemptStatus.attemptsRemaining} / {attemptStatus.maxAttempts} Attempts · Whitelisted IP</span>
+                      ) : (
+                        <span>{attemptStatus.attemptsRemaining} / {attemptStatus.maxAttempts} Attempts Remaining</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0" aria-hidden="true">
+                    {Array.from({ length: attemptStatus.maxAttempts || 5 }).map((_, i) => (
+                      <span
+                        key={i}
+                        className={`w-1.5 h-3 rounded-full transition-colors ${
+                          i < attemptStatus.attemptsRemaining
+                            ? attemptStatus.attemptsRemaining <= 2
+                              ? "bg-amber-400"
+                              : "bg-emerald-400"
+                            : "bg-outline/25"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {formError && (
+                <p className="text-[11px] font-mono text-error bg-error/10 border border-error/20 rounded-xl px-3 py-2 leading-snug">
+                  {formError}
+                </p>
+              )}
 
               <div className="flex items-center justify-end text-xs pt-1">
                 <button type="button" onClick={() => setView("forgot")} className="text-on-surface-variant hover:text-primary transition-colors tracking-widest uppercase font-semibold">
@@ -271,7 +357,7 @@ export default function SudoLogin() {
 
               <button
                 type="submit"
-                disabled={isLoading}
+                disabled={isLoading || attemptStatus?.isBlocked || attemptStatus?.attemptsRemaining === 0}
                 className="relative overflow-hidden w-full flex items-center justify-center py-4 px-6 rounded-2xl shadow-[0_0_20px_rgba(var(--color-primary-rgb),0.2)] text-xs font-black tracking-[0.2em] uppercase text-on-primary bg-primary hover:bg-primary-container focus:outline-none transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed group/btn hover:-translate-y-0.5"
               >
                 <div className="absolute inset-0 bg-white/10 translate-y-full group-hover/btn:translate-y-0 transition-transform duration-300 ease-in-out"></div>

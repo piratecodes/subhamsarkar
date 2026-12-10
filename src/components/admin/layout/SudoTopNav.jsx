@@ -2,6 +2,7 @@
 
 import { Menu, MenuButton, MenuItems, MenuItem, Transition } from '@headlessui/react'
 import { Fragment, useState } from 'react'
+import Link from 'next/link'
 import { LogOut, User, Key, ShieldCheck, ChevronDown, Menu as MenuIcon } from 'lucide-react'
 import Image from 'next/image'
 
@@ -10,7 +11,7 @@ import ChangePasswordModal from '../account/ChangePasswordModal';
 import ActiveSessionsModal from '../account/ActiveSessionsModal';
 import { useSidebar } from './SidebarContext';
 
-export default function SudoTopNav({ user, handleLogout }) {
+export default function SudoTopNav({ user, handleLogout, systemStatus = {} }) {
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isActiveSessionsOpen, setIsActiveSessionsOpen] = useState(false);
@@ -18,6 +19,21 @@ export default function SudoTopNav({ user, handleLogout }) {
   const { setIsOpen } = useSidebar();
 
   const profilePicUrl = user?.profileImage || null;
+  const activeBans = systemStatus?.activeBansCount || 0;
+  const throttled24h = systemStatus?.throttled24h || 0;
+  const failedPush = systemStatus?.failedPushCount || 0;
+  const hasSecurityAlert = activeBans > 0 || throttled24h > 0;
+  const statusHref = failedPush > 0 && !hasSecurityAlert ? "/sudo/notifications" : "/sudo/security";
+  const statusLabel = hasSecurityAlert
+    ? `${activeBans} Quarantined · ${throttled24h} 429s (24h)`
+    : failedPush > 0
+      ? `${failedPush} Push Dispatch Failed`
+      : "All Systems Nominal";
+  const dotClass = activeBans > 0
+    ? "bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.8)]"
+    : failedPush > 0 || throttled24h > 0
+      ? "bg-error shadow-[0_0_10px_rgba(239,68,68,0.8)]"
+      : "bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.8)]";
 
   return (
     <header className="h-20 mt-2 sm:mt-4 mx-4 sm:mx-8 mb-2 bg-surface-container-lowest/50 backdrop-blur-3xl border border-outline/10 flex items-center justify-between px-4 sm:px-8 z-30 sticky top-2 sm:top-4 rounded-3xl sm:rounded-[2rem] shadow-[0_10px_30px_-10px_rgba(0,0,0,0.2)]">
@@ -34,12 +50,14 @@ export default function SudoTopNav({ user, handleLogout }) {
           <MenuIcon className="w-5 h-5" />
         </button>
         <div className="flex items-center justify-center w-8 h-8 rounded-full bg-surface-container-high border border-outline/10 shadow-inner hidden sm:flex">
-          <div className="w-2.5 h-2.5 rounded-full bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.8)] animate-pulse" />
+          <div className={`w-2.5 h-2.5 rounded-full animate-pulse ${dotClass}`} />
         </div>
-        <div>
+        <Link href={statusHref} className="group/status">
           <h2 className="font-display text-xs sm:text-sm font-black text-on-surface uppercase tracking-[0.2em] truncate">Terminal Output</h2>
-          <p className="text-[8px] sm:text-[9px] text-primary font-bold uppercase tracking-widest mt-0.5 opacity-80 truncate hidden sm:block">All Systems Nominal</p>
-        </div>
+          <p className={`text-[8px] sm:text-[9px] font-bold uppercase tracking-widest mt-0.5 truncate hidden sm:block ${hasSecurityAlert ? "text-amber-400" : failedPush > 0 ? "text-error" : "text-primary opacity-80"}`}>
+            {statusLabel}
+          </p>
+        </Link>
       </div>
       
       {/* User Actions */}

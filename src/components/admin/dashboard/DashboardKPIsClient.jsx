@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import { Users, Briefcase, FileText, Activity } from "lucide-react";
 
-export default function DashboardKPIsClient({ leadCount, newLeads, dossierCount, insightCount }) {
+export default function DashboardKPIsClient({ leadCount, newLeads, dossierCount, insightCount, systemHealth }) {
   const containerVariants = {
     hidden: { opacity: 0 },
     show: {
@@ -18,6 +18,8 @@ export default function DashboardKPIsClient({ leadCount, newLeads, dossierCount,
     hidden: { opacity: 0, y: 20 },
     show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } }
   };
+
+  const statusColor = systemHealth?.isWarning ? "#f59e0b" : "#10b981";
 
   const kpis = [
     {
@@ -40,11 +42,11 @@ export default function DashboardKPIsClient({ leadCount, newLeads, dossierCount,
       color: "var(--color-primary)",
     },
     {
-      title: "System Status",
-      value: "Optimal",
+      title: "Perimeter & System",
+      value: systemHealth?.statusLabel || "Optimal",
       icon: Activity,
-      color: "#10b981", // Emerald 500
-      subtitle: "Zero critical errors."
+      color: statusColor,
+      subtitle: systemHealth?.subtitle || "Zero active alerts."
     }
   ];
 

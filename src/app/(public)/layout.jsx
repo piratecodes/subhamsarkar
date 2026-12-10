@@ -1,15 +1,12 @@
 import { Inter, Space_Grotesk } from "next/font/google";
 import "@/styles/globals.css";
-import Script from 'next/script';
 import NextTopLoader from 'nextjs-toploader';
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import CustomCursor from "@/components/CustomCursor";
+import PublicRootOverlays from "@/components/PublicRootOverlays";
 import FloatingContact from "@/components/FloatingContact";
-import PushNotificationManager from "@/components/PushNotificationManager";
 import WebVitals from "@/components/WebVitals";
 import { Toaster } from 'react-hot-toast';
-import { Partytown } from "@qwik.dev/partytown/react";
 import { GoogleTagManager } from '@next/third-parties/google';
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
@@ -137,26 +134,16 @@ export default async function RootLayout({ children }) {
           title="Subham Sarkar - RSS Feed"
           href="https://subhamsarkar.dev/rss.xml"
         />
-        {/* Partytown Intigrations */}
-        <Partytown debug={false} lib="/~subhamsarkar.dev/" />
-        {/* <!-- Google Tag Manager (noscript) --> */}
-        {/* <Script id="tag_manager" strategy="afterInteractive" type="text/partytown" dangerouslySetInnerHTML={{ __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0], j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f); })(window,document,'script','dataLayer','${process.env.NEXT_PUBLIC_GTMId}');` }} /> */}
-
-        {/* Browser Update */}
-        <Script id="browser-update-config" strategy="afterInteractive"
-          dangerouslySetInnerHTML={{ __html: `var $buoop = {required:{e:-4,f:-3,o:-3,s:-1,c:-3},insecure:true,api:2025.06};` }}
-        />
-        <Script id="browser-update" src="https://browser-update.org/update.min.js" strategy="afterInteractive" />
       </head>
       <body className={`${inter.variable} ${spaceGrotesk.variable} bg-surface/95 text-on-surface font-sans text-[15px] leading-[24px] tracking-[-0.005em] font-normal antialiased selection:bg-primary-container selection:text-on-primary-container min-h-full flex flex-col`}>
 
-        {/* Google Tag Manager (noscript) */}
-        <GoogleTagManager gtmId={process.env.NEXT_PUBLIC_GTMId} />
-        {/* <noscript><iframe loading="lazy" src={`https://www.googletagmanager.com/ns.html?id=${process.env.NEXT_PUBLIC_GTMId}`} className='hidden invisible' height="0" width="0"></iframe></noscript> */}
+        {/* Google Tag Manager */}
+        {process.env.NEXT_PUBLIC_GTMId ? (
+          <GoogleTagManager gtmId={process.env.NEXT_PUBLIC_GTMId} />
+        ) : null}
 
         <JsonLd data={globalSchema} />
-        <CustomCursor />
-        <PushNotificationManager />
+        <PublicRootOverlays />
         <WebVitals />
         <FloatingContact settings={settings} />
         <Toaster

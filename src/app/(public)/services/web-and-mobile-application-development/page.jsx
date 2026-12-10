@@ -7,6 +7,7 @@ import WebOrMobileFirst from "@/components/services/web-mobile/WebOrMobileFirst"
 import WebMobileProcess from "@/components/services/web-mobile/WebMobileProcess";
 import CostAndTimeline from "@/components/services/web-mobile/CostAndTimeline";
 import WebMobileFAQ from "@/components/services/web-mobile/WebMobileFAQ";
+import ServiceInsightsSection from "@/components/services/ServiceInsightsSection";
 import WebMobileCTA from "@/components/services/web-mobile/WebMobileCTA";
 import { prisma } from "@/lib/prisma";
 import PageTracker from "@/components/PageTracker";
@@ -113,6 +114,13 @@ export default async function WebMobileServicePage() {
       <WebMobileProcess />
       <CostAndTimeline />
       <WebMobileFAQ />
+      <ServiceInsightsSection
+        serviceKeys="web-mobile"
+        serviceName="Web & Mobile Applications"
+        tag="[APP-GUIDES]"
+        title="Practical Web & Mobile Product Engineering Guides"
+        description="Clear decisions on PWA vs native apps, MVP cost control, performance optimization, and scalable customer portals."
+      />
       <WebMobileCTA />
     </>
   );

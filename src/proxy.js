@@ -1,13 +1,66 @@
 import { NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
-import { getClientIp, getClientCountry, isIpBlocked, blockIp, HONEYPOT_PATHS, isSearchEngineBot, recordHoneypotProbe } from '@/lib/security';
+import { getClientIp, getClientCountry, isIpBlocked, isIpWhitelisted, HONEYPOT_PATHS, isSearchEngineBot, recordHoneypotProbe } from '@/lib/security';
+import { consumeTokenBucket, isVerifiedSeoCrawler } from '@/lib/rateLimit';
 
-const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || "super_secret_key_change_me_in_production");
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  console.error('[Security Critical] JWT_SECRET environment variable is missing in production.');
+}
+
+const JWT_SECRET = new TextEncoder().encode(
+  process.env.JWT_SECRET || (process.env.NODE_ENV !== 'production' ? 'dev_only_fallback_secret' : '')
+);
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function applyRateLimitHeaders(response, bucket) {
+  if (!bucket) return response;
+  response.headers.set('RateLimit-Limit', String(bucket.capacity));
+  response.headers.set('RateLimit-Remaining', String(bucket.remaining));
+  response.headers.set('RateLimit-Reset', String(bucket.resetSeconds));
+  return response;
+}
+
+function buildRateLimitResponse(bucket, isApi) {
+  const headers = {
+    'Retry-After': String(bucket.retryAfterSeconds),
+    'RateLimit-Limit': String(bucket.capacity),
+    'RateLimit-Remaining': '0',
+    'RateLimit-Reset': String(bucket.resetSeconds),
+    'Cache-Control': 'no-store, max-age=0',
+    'X-Content-Type-Options': 'nosniff',
+  };
+
+  if (isApi) {
+    return NextResponse.json(
+      {
+        error: 'Too Many Requests',
+        message: `Rate limit exceeded. Please retry after ${bucket.retryAfterSeconds} second(s).`,
+        retryAfter: bucket.retryAfterSeconds,
+      },
+      { status: 429, headers }
+    );
+  }
+
+  return new NextResponse(
+    `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>429 - Too Many Requests</title><style>body{margin:0;background:#090a0f;color:#e2e8f0;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh}.box{max-width:440px;padding:32px;border-radius:20px;background:rgba(18,22,34,.9);border:1px solid rgba(149,57,24,.35);text-align:center}h1{margin:0 0 10px;font-size:20px}p{margin:0;color:#94a3b8;font-size:14px;line-height:1.5}</style></head><body><div class="box"><h1>Too Many Requests (429)</h1><p>Please slow down and retry in ${bucket.retryAfterSeconds} second(s).</p></div></body></html>`,
+    { status: 429, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } }
+  );
+}
 
 export async function proxy(request) {
   const { pathname, searchParams } = request.nextUrl;
   const clientIp = getClientIp(request);
   const country = getClientCountry(request);
+  const userAgent = request.headers.get('user-agent') || '';
+  const whitelisted = isIpWhitelisted(clientIp);
 
   // 1. Automated Scanner Honeypot Traps: 2-Strike Protection Policy
   const isHoneypot = HONEYPOT_PATHS.some(
@@ -15,8 +68,6 @@ export async function proxy(request) {
   );
 
   if (isHoneypot) {
-    // Legitimate SEO crawlers (Googlebot, Bingbot, Applebot, etc.) never get banned.
-    // Return standard 404 immediately.
     if (isSearchEngineBot(request)) {
       return new NextResponse('Not Found', {
         status: 404,
@@ -24,7 +75,6 @@ export async function proxy(request) {
       });
     }
 
-    const userAgent = request.headers.get('user-agent') || '';
     const { shouldBan } = await recordHoneypotProbe(clientIp, pathname, country, { userAgent });
 
     if (shouldBan) {
@@ -34,26 +84,30 @@ export async function proxy(request) {
       });
     }
 
-    // Strike 1 (accidental / curious visit): return standard 404 without banning
     return new NextResponse('Not Found', {
       status: 404,
       headers: { 'Content-Type': 'text/plain' }
     });
   }
 
-  // 2. Sensitive API Perimeter: Block banned IPs from accessing protected /api endpoints
+  // 2. Sensitive API Perimeter: Block banned IPs & apply Token Bucket on /api/*
   if (pathname.startsWith('/api')) {
-    const isPublicApi = 
-      pathname.startsWith('/api/media') || 
-      pathname === '/api/track' || 
+    if (pathname === '/api/health') {
+      return NextResponse.next();
+    }
+
+    const isCronApi = pathname.startsWith('/api/cron/');
+    const isPublicApi =
+      pathname.startsWith('/api/media') ||
+      pathname === '/api/track' ||
       pathname === '/api/push/track';
 
-    if (!isPublicApi) {
+    if (!isPublicApi && !isCronApi) {
       const blockStatus = await isIpBlocked(clientIp);
       if (blockStatus.isBlocked) {
         return NextResponse.json(
           { error: 'Perimeter Access Suspended: Your IP is quarantined.' },
-          { 
+          {
             status: 403,
             headers: {
               'X-Content-Type-Options': 'nosniff',
@@ -63,6 +117,29 @@ export async function proxy(request) {
         );
       }
     }
+
+    if (!isCronApi) {
+      const verifiedCrawler = await isVerifiedSeoCrawler(clientIp, userAgent);
+      const bucket = await consumeTokenBucket({
+        tier: verifiedCrawler ? 'SEO_CRAWLER' : 'PUBLIC_API',
+        ip: clientIp,
+        identifier: pathname,
+        userAgent,
+        country,
+        bypass: whitelisted,
+      });
+      if (!bucket.allowed) {
+        return buildRateLimitResponse(bucket, true);
+      }
+      const res = NextResponse.next();
+      if (pathname.startsWith('/api/subscribers') || pathname === '/api/push/send') {
+        res.headers.set('Cache-Control', 'private, no-store, max-age=0');
+        res.headers.set('Pragma', 'no-cache');
+        res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+      }
+      return applyRateLimitHeaders(res, bucket);
+    }
+
     return NextResponse.next();
   }
 
@@ -164,9 +241,9 @@ export async function proxy(request) {
     <h1>Perimeter Access Suspended</h1>
     <p>Multiple unauthorized access attempts or suspicious network behavior detected from your IP address. Administrative access has been temporarily blocked.</p>
     <div class="info-card">
-      <div class="info-row"><span class="info-label">Client IP:</span><span class="info-val">${clientIp}</span></div>
-      <div class="info-row"><span class="info-label">Country:</span><span class="info-val">${country || "Unknown"}</span></div>
-      <div class="info-row"><span class="info-label">Reason:</span><span class="info-val">${blockStatus.reason || "Excessive Failed Attempts"}</span></div>
+      <div class="info-row"><span class="info-label">Client IP:</span><span class="info-val">${escapeHtml(clientIp)}</span></div>
+      <div class="info-row"><span class="info-label">Country:</span><span class="info-val">${escapeHtml(country || "Unknown")}</span></div>
+      <div class="info-row"><span class="info-label">Reason:</span><span class="info-val">${escapeHtml(blockStatus.reason || "Excessive Failed Attempts")}</span></div>
       <div class="info-row"><span class="info-label">Cooldown:</span><span class="info-val">${remainingMins} minute(s) remaining</span></div>
     </div>
     <div class="footer-note">Contact the system administrator or check back after the cooldown period.</div>
@@ -205,8 +282,10 @@ export async function proxy(request) {
     // 1. Check primary short-lived access token (15 mins)
     if (token) {
       try {
-        await jwtVerify(token, JWT_SECRET);
-        isValidSession = true;
+        const { payload } = await jwtVerify(token, JWT_SECRET);
+        if (payload?.userId && payload?.type !== 'refresh') {
+          isValidSession = true;
+        }
       } catch {
         isValidSession = false;
       }
@@ -216,7 +295,7 @@ export async function proxy(request) {
     if (!isValidSession && refreshToken) {
       try {
         const { payload } = await jwtVerify(refreshToken, JWT_SECRET);
-        if (payload?.userId) {
+        if (payload?.userId && payload?.type === 'refresh') {
           isValidSession = true;
         }
       } catch {
@@ -239,29 +318,38 @@ export async function proxy(request) {
       const dashboardUrl = new URL('/sudo', request.url);
       return NextResponse.redirect(dashboardUrl);
     }
+
+    const sudoRes = NextResponse.next();
+    sudoRes.headers.set('Cache-Control', 'private, no-store, max-age=0');
+    sudoRes.headers.set('Pragma', 'no-cache');
+    sudoRes.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    if (pathname.startsWith('/sudo/reset-password')) {
+      sudoRes.headers.set('Referrer-Policy', 'no-referrer');
+    }
+    return sudoRes;
   }
 
-  return NextResponse.next();
+  // 4. Public Routes: Token Bucket Protection with Verified SEO Crawler Safeguard
+  const verifiedCrawler = await isVerifiedSeoCrawler(clientIp, userAgent);
+  const pageBucket = await consumeTokenBucket({
+    tier: verifiedCrawler ? 'SEO_CRAWLER' : 'PUBLIC_PAGE',
+    ip: clientIp,
+    identifier: pathname,
+    userAgent,
+    country,
+    bypass: whitelisted,
+  });
+
+  if (!pageBucket.allowed) {
+    return buildRateLimitResponse(pageBucket, false);
+  }
+
+  const response = NextResponse.next();
+  return applyRateLimitHeaders(response, pageBucket);
 }
 
 export const config = {
   matcher: [
-    '/sudo/:path*',
-    '/sudo',
-    '/api/:path*',
-    '/wp-login.php',
-    '/wp-admin/:path*',
-    '/wp-content/:path*',
-    '/wp-includes/:path*',
-    '/.env:path*',
-    '/.git/:path*',
-    '/.aws/:path*',
-    '/phpmyadmin/:path*',
-    '/cgi-bin/:path*',
-    '/telescope/:path*',
-    '/xmlrpc.php',
-    '/admin.php',
-    '/shell.php',
-    '/config.json'
+    '/((?!_next/static|_next/image|favicon.ico|icons/|splash/|~subhamsarkar\\.dev/|sw\\.js|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|llms).*)',
   ],
 };

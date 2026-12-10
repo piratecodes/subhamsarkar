@@ -6,6 +6,7 @@ import AutomationUseCases from "@/components/services/ai-agents/AutomationUseCas
 import AiProcess from "@/components/services/ai-agents/AiProcess";
 import AutomationCostAndTimeline from "@/components/services/ai-agents/AutomationCostAndTimeline";
 import AiFAQ from "@/components/services/ai-agents/AiFAQ";
+import ServiceInsightsSection from "@/components/services/ServiceInsightsSection";
 import AiCTA from "@/components/services/ai-agents/AiCTA";
 import { prisma } from "@/lib/prisma";
 import PageTracker from "@/components/PageTracker";
@@ -111,6 +112,13 @@ export default async function AiAgentsServicePage() {
       <AiProcess />
       <AutomationCostAndTimeline />
       <AiFAQ />
+      <ServiceInsightsSection
+        serviceKeys="ai-agents"
+        serviceName="Business Process Automation"
+        tag="[AUTOMATION-GUIDES]"
+        title="Practical AI Workflow & Automation Guides"
+        description="Where workflow automation pays back fastest, how to avoid brittle scripts, and ways to keep humans in control of AI approvals."
+      />
       <AiCTA />
     </>
   );

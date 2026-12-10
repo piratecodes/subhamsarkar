@@ -2,37 +2,67 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { recalculateSubscriberState } from "@/actions/push";
 
+const ALLOWED_EVENT_TYPES = new Set([
+  "page_view",
+  "scroll_depth",
+  "form_submit",
+  "engagement",
+  "cta_click",
+]);
+
 export async function POST(request) {
   try {
-    const body = await request.json();
-    const { eventType, page, scrollPercent, sessionId } = body;
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+    }
 
-    if (!eventType || !page || !sessionId) {
+    const rawEventType = typeof body?.eventType === "string" ? body.eventType.trim() : "";
+    const rawPage = typeof body?.page === "string" ? body.page.trim() : "";
+    const rawSessionId = typeof body?.sessionId === "string" ? body.sessionId.trim() : "";
+
+    if (!rawEventType || !rawPage || !rawSessionId) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    // Attempt to find an existing subscriber linked to this sessionId
-    // We assume the PushSubscription will have the events linked when they subscribe.
-    // However, before they subscribe, we just log the event with the sessionId.
+    if (!ALLOWED_EVENT_TYPES.has(rawEventType)) {
+      return NextResponse.json({ error: "Unsupported eventType" }, { status: 400 });
+    }
+
+    if (rawPage.length > 255 || rawSessionId.length > 128) {
+      return NextResponse.json({ error: "Field exceeds maximum length" }, { status: 400 });
+    }
+
+    let scrollPercent = null;
+    if (body.scrollPercent !== undefined && body.scrollPercent !== null) {
+      const parsed = Number(body.scrollPercent);
+      if (!Number.isFinite(parsed)) {
+        return NextResponse.json({ error: "Invalid scrollPercent" }, { status: 400 });
+      }
+      scrollPercent = Math.max(0, Math.min(100, Math.round(parsed)));
+    }
+
     const subscriber = await prisma.pushSubscription.findFirst({
       where: {
         events: {
-          some: { sessionId: sessionId }
-        }
-      }
+          some: { sessionId: rawSessionId },
+        },
+      },
+      select: { id: true },
     });
 
-    const event = await prisma.visitorEvent.create({
+    await prisma.visitorEvent.create({
       data: {
-        eventType,
-        page,
-        scrollPercent: scrollPercent || null,
-        sessionId,
+        eventType: rawEventType,
+        page: rawPage,
+        scrollPercent,
+        sessionId: rawSessionId,
         subscriberId: subscriber ? subscriber.id : null,
-      }
+      },
     });
 
-    // If they are a known subscriber, recalculate their state immediately
     if (subscriber) {
       await recalculateSubscriberState(subscriber.id);
     }

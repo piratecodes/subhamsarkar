@@ -1,5 +1,6 @@
 "use server";
 
+import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
@@ -7,9 +8,11 @@ import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { deleteMediaFiles } from "@/actions/media";
 import { sendPasswordResetEmail } from "@/lib/mail";
+import { consumeTokenBucket, resetTokenBucket, peekTokenBucket } from "@/lib/rateLimit";
 import { 
   getClientIp, 
   getClientCountry,
+  isIpWhitelisted,
   isIpBlocked, 
   blockIp, 
   unbanIp, 
@@ -21,7 +24,79 @@ import {
   SECURITY_CONFIG
 } from "@/lib/security";
 
-const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || "super_secret_key_change_me_in_production");
+function getJwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === "production" && (!secret || secret === "super_secret_key_change_me_in_production")) {
+    throw new Error("FATAL: JWT_SECRET environment variable must be configured in production.");
+  }
+  return new TextEncoder().encode(secret || "super_secret_key_change_me_in_production");
+}
+
+export async function getLoginAttemptStatus() {
+  try {
+    const headerList = await headers();
+    const ip = getClientIp(headerList);
+    const whitelisted = isIpWhitelisted(ip);
+
+    const blockStatus = await isIpBlocked(ip);
+    if (blockStatus.isBlocked) {
+      const blockedMinutes = Math.max(
+        1,
+        Math.ceil((new Date(blockStatus.blockedUntil).getTime() - Date.now()) / (1000 * 60))
+      );
+      return {
+        maxAttempts: SECURITY_CONFIG.SOFT_LIMIT_ATTEMPTS,
+        attemptsRemaining: 0,
+        retryAfterSeconds: blockedMinutes * 60,
+        isBlocked: true,
+        blockedMinutes,
+        blockReason: blockStatus.reason || "Security cooldown active",
+        whitelisted,
+      };
+    }
+
+    const bucket = await peekTokenBucket("AUTH_LOGIN", ip);
+    const windowStart = new Date(Date.now() - SECURITY_CONFIG.ATTEMPT_WINDOW_MINUTES * 60 * 1000);
+    const recentFailures = prisma.loginAttempt
+      ? await prisma.loginAttempt.count({
+          where: {
+            ipAddress: ip,
+            type: "LOGIN",
+            success: false,
+            createdAt: { gte: windowStart },
+          },
+        })
+      : 0;
+
+    const lockoutRemaining = whitelisted
+      ? SECURITY_CONFIG.SOFT_LIMIT_ATTEMPTS
+      : Math.max(0, SECURITY_CONFIG.SOFT_LIMIT_ATTEMPTS - recentFailures);
+    const attemptsRemaining = whitelisted
+      ? SECURITY_CONFIG.SOFT_LIMIT_ATTEMPTS
+      : Math.max(0, Math.min(bucket.remaining, lockoutRemaining));
+
+    return {
+      maxAttempts: SECURITY_CONFIG.SOFT_LIMIT_ATTEMPTS,
+      attemptsRemaining,
+      retryAfterSeconds: whitelisted ? 0 : bucket.retryAfterSeconds,
+      isBlocked: false,
+      blockedMinutes: 0,
+      blockReason: null,
+      whitelisted,
+    };
+  } catch (error) {
+    console.error("Attempt status check error:", error);
+    return {
+      maxAttempts: SECURITY_CONFIG.SOFT_LIMIT_ATTEMPTS,
+      attemptsRemaining: SECURITY_CONFIG.SOFT_LIMIT_ATTEMPTS,
+      retryAfterSeconds: 0,
+      isBlocked: false,
+      blockedMinutes: 0,
+      blockReason: null,
+      whitelisted: false,
+    };
+  }
+}
 
 export async function login(formData) {
   try {
@@ -54,42 +129,92 @@ export async function login(formData) {
       return { success: false, error: "Access Denied: Malicious activity detected. Your IP has been banned for 24 hours." };
     }
 
-    // 3. Distributed Botnet Protection: Check account-level lockout
-    const accountStatus = await checkAccountLockout(identifier);
+    const whitelisted = isIpWhitelisted(ip);
+
+    // 2.5 Atomic Multi-Layer Token Buckets:
+    //     a) Global login ceiling (stops distributed multi-IP x multi-username spraying)
+    //     b) Per-IP login bucket (stops single-IP credential stuffing across many usernames)
+    //     c) Per-account normalized bucket (stops distributed multi-IP attacks on one username)
+    const globalBucket = await consumeTokenBucket({
+      tier: "AUTH_GLOBAL",
+      ip,
+      subjectKey: "global-login",
+      identifier,
+      userAgent,
+      country,
+      bypass: whitelisted,
+    });
+    if (!globalBucket.allowed) {
+      return {
+        success: false,
+        error: `High authentication traffic detected. Please retry in ${globalBucket.retryAfterSeconds} second(s).`,
+      };
+    }
+
+    const bucket = await consumeTokenBucket({
+      tier: "AUTH_LOGIN",
+      ip,
+      identifier,
+      userAgent,
+      country,
+      bypass: whitelisted,
+    });
+    if (!bucket.allowed) {
+      return {
+        success: false,
+        error: `Rate limit exceeded: Too many login attempts. Retry in ${bucket.retryAfterSeconds} second(s).`,
+      };
+    }
+
+    const normalizedAccount = identifier.toLowerCase();
+    const accountBucket = await consumeTokenBucket({
+      tier: "AUTH_ACCOUNT",
+      ip,
+      subjectKey: `acct:${normalizedAccount}`,
+      identifier: normalizedAccount,
+      userAgent,
+      country,
+      bypass: whitelisted,
+    });
+    if (!accountBucket.allowed) {
+      return {
+        success: false,
+        error: `Rate limit active for this account due to repeated attempts. Retry in ${accountBucket.retryAfterSeconds} second(s).`,
+      };
+    }
+
+    // 3. Distributed Botnet Protection: Check account-level lockout & progressive delay
+    const accountStatus = await checkAccountLockout(normalizedAccount, ip, { userAgent, country });
     if (accountStatus.isUnderAttack) {
-      // Artificial delay (1.5 seconds) to slow down botnets
-      await new Promise(r => setTimeout(r, 1500));
+      await new Promise((r) => setTimeout(r, accountStatus.delayMs || 1500));
     }
 
     const user = await prisma.user.findFirst({
       where: {
         OR: [
+          { email: normalizedAccount },
+          { username: normalizedAccount },
           { email: identifier },
           { username: identifier }
         ]
       }
     });
 
-    // 4. Timing Attack Neutralization: Always execute bcrypt.compare even if user does not exist
-    if (!user) {
+    // 4. Timing & Enumeration Neutralization: Uniform error message + constant bcrypt latency for missing or inactive handles
+    if (!user || !user.isActive) {
       await bcrypt.compare(password, SECURITY_CONFIG.DUMMY_BCRYPT_HASH);
-      const attempt = await handleFailedLoginAttempt(ip, identifier, userAgent, "USER_NOT_FOUND", country);
+      const failureReason = !user ? "USER_NOT_FOUND" : "ACCOUNT_INACTIVE";
+      const attempt = await handleFailedLoginAttempt(ip, normalizedAccount, userAgent, failureReason, country);
       if (attempt.isBlocked) {
         return { success: false, error: `Access Suspended: Too many failed attempts. Your IP has been banned for ${attempt.duration}.` };
       }
       const attemptsMsg = attempt.attemptsRemaining !== undefined ? ` (${attempt.attemptsRemaining} attempt${attempt.attemptsRemaining === 1 ? '' : 's'} remaining)` : '';
       return { success: false, error: `Invalid login credentials.${attemptsMsg}` };
-    }
-
-    if (!user.isActive) {
-      await bcrypt.compare(password, SECURITY_CONFIG.DUMMY_BCRYPT_HASH);
-      await handleFailedLoginAttempt(ip, identifier, userAgent, "ACCOUNT_INACTIVE", country);
-      return { success: false, error: "This operative account has been deactivated. Contact an administrator." };
     }
 
     const isValid = await bcrypt.compare(password, user.passwordHash);
     if (!isValid) {
-      const attempt = await handleFailedLoginAttempt(ip, identifier, userAgent, "INCORRECT_PASSWORD", country);
+      const attempt = await handleFailedLoginAttempt(ip, normalizedAccount, userAgent, "INCORRECT_PASSWORD", country);
       if (attempt.isBlocked) {
         return { success: false, error: `Access Suspended: Too many failed attempts. Your IP has been banned for ${attempt.duration}.` };
       }
@@ -97,23 +222,25 @@ export async function login(formData) {
       return { success: false, error: `Invalid login credentials.${attemptsMsg}` };
     }
 
-    // Login successful: record in security telemetry and clear soft cooldowns
+    // Login successful: record telemetry, clear soft cooldowns, and restore IP + account buckets
     await recordSuccessfulLogin(ip, user.username || user.email, userAgent, country);
+    await Promise.all([
+      resetTokenBucket(`AUTH_LOGIN:${ip.trim().toLowerCase()}`).catch(() => {}),
+      resetTokenBucket(`AUTH_ACCOUNT:acct:${normalizedAccount}`.slice(0, 133)).catch(() => {}),
+      user.email ? resetTokenBucket(`AUTH_ACCOUNT:acct:${user.email.toLowerCase()}`.slice(0, 133)).catch(() => {}) : Promise.resolve(),
+      user.username ? resetTokenBucket(`AUTH_ACCOUNT:acct:${user.username.toLowerCase()}`.slice(0, 133)).catch(() => {}) : Promise.resolve(),
+    ]);
 
-    // Create short-lived access token (15 mins)
-    const token = await new SignJWT({ userId: user.id, role: user.role })
-      .setProtectedHeader({ alg: "HS256" })
-      .setExpirationTime("15m")
-      .sign(JWT_SECRET);
+    const jwtSecret = getJwtSecret();
 
     // Create long-lived refresh token (7 days)
     const refreshToken = await new SignJWT({ userId: user.id, type: "refresh" })
       .setProtectedHeader({ alg: "HS256" })
       .setExpirationTime("7d")
-      .sign(JWT_SECRET);
+      .sign(jwtSecret);
 
-    // Save session in DB using refreshToken as the anchor
-    await prisma.session.create({
+    // Save session in DB first so short-lived access token carries sessionId for instant revocation
+    const createdSession = await prisma.session.create({
       data: {
         userId: user.id,
         token: refreshToken,
@@ -121,6 +248,17 @@ export async function login(formData) {
         ipAddress: ip
       }
     });
+
+    // Create short-lived access token (15 mins) bound to DB sessionId & explicit token type
+    const token = await new SignJWT({
+      userId: user.id,
+      role: user.role,
+      sessionId: createdSession.id,
+      type: "access",
+    })
+      .setProtectedHeader({ alg: "HS256" })
+      .setExpirationTime("15m")
+      .sign(jwtSecret);
 
     // Update last login
     await prisma.user.update({
@@ -159,36 +297,70 @@ export async function verifySession() {
   // If no tokens exist, user is definitely logged out
   if (!token && !refreshToken) return null;
 
+  const jwtSecret = getJwtSecret();
+
   try {
-    // 1. Try to verify the access token
+    // 1. Try to verify the access token (reject refresh-token misuse & confirm DB session is active)
     if (token) {
-      const { payload } = await jwtVerify(token, JWT_SECRET);
+      const { payload } = await jwtVerify(token, jwtSecret);
+      if (payload?.type === "refresh") {
+        throw new Error("Invalid token type for access cookie");
+      }
+      if (payload?.sessionId) {
+        const activeSession = await prisma.session.findUnique({
+          where: { id: payload.sessionId },
+          select: { isRevoked: true, createdAt: true },
+        });
+        const maxSessionAgeMs = 7 * 24 * 60 * 60 * 1000;
+        if (
+          !activeSession ||
+          activeSession.isRevoked ||
+          Date.now() - new Date(activeSession.createdAt).getTime() > maxSessionAgeMs
+        ) {
+          return null;
+        }
+      }
       return payload;
     }
   } catch (error) {
     // Token expired or invalid, fall through to refresh logic
   }
 
-  // 2. If access token is missing or expired, but we have a refresh token
+  // 2. If access token is missing or expired, validate refresh token strictly against DB session
   if (refreshToken) {
     try {
-      const { payload } = await jwtVerify(refreshToken, JWT_SECRET);
-
-      // Check if session is revoked in DB
-      const dbSession = await prisma.session.findUnique({ where: { token: refreshToken } });
-      if (!dbSession || dbSession.isRevoked) {
+      const { payload } = await jwtVerify(refreshToken, jwtSecret);
+      if (payload?.type !== "refresh" || !payload?.userId) {
         return null;
       }
 
-      // Fetch actual role
-      const dbUser = await prisma.user.findUnique({ where: { id: payload.userId } });
-      const actualRole = dbUser ? dbUser.role : "MEMBER";
+      const dbSession = await prisma.session.findUnique({ where: { token: refreshToken } });
+      const maxSessionAgeMs = 7 * 24 * 60 * 60 * 1000;
+      if (
+        !dbSession ||
+        dbSession.isRevoked ||
+        dbSession.userId !== payload.userId ||
+        Date.now() - new Date(dbSession.createdAt).getTime() > maxSessionAgeMs
+      ) {
+        return null;
+      }
 
-      // Generate a NEW access token
-      const newAccessToken = await new SignJWT({ userId: payload.userId, role: actualRole })
+      const dbUser = await prisma.user.findUnique({ where: { id: payload.userId } });
+      if (!dbUser || !dbUser.isActive) {
+        return null;
+      }
+      const actualRole = dbUser.role;
+
+      // Generate a NEW short-lived access token bound to DB sessionId
+      const newAccessToken = await new SignJWT({
+        userId: payload.userId,
+        role: actualRole,
+        sessionId: dbSession.id,
+        type: "access",
+      })
         .setProtectedHeader({ alg: "HS256" })
         .setExpirationTime("15m")
-        .sign(JWT_SECRET);
+        .sign(jwtSecret);
 
       try {
         cookieStore.set("opt_access", newAccessToken, {
@@ -201,13 +373,16 @@ export async function verifySession() {
         // Ignored when called from Server Components
       }
 
-      // Update last active
-      await prisma.session.update({
-        where: { id: dbSession.id },
-        data: { lastActive: new Date() }
-      });
+      // Throttle lastActive writes to once every 5 minutes to avoid DB churn on navigations
+      const lastActiveAgeMs = Date.now() - new Date(dbSession.lastActive).getTime();
+      if (lastActiveAgeMs > 5 * 60 * 1000) {
+        await prisma.session.update({
+          where: { id: dbSession.id },
+          data: { lastActive: new Date() }
+        }).catch(() => {});
+      }
 
-      return { userId: payload.userId, role: actualRole };
+      return { userId: payload.userId, role: actualRole, sessionId: dbSession.id };
     } catch (err) {
       // Refresh token is invalid/expired
       return null;
@@ -230,11 +405,14 @@ export async function getAuthUser() {
       lastName: true,
       email: true,
       role: true,
+      isActive: true,
       profileImage: true,
       designation: true,
       bio: true,
     }
   });
+
+  if (!user || !user.isActive) return null;
 
   return user;
 }
@@ -259,9 +437,31 @@ export async function resetPasswordRequest(identifier) {
     const headerList = await headers();
     const ip = getClientIp(headerList);
     const country = getClientCountry(headerList);
+    const userAgent = headerList.get("user-agent") || "Web Browser";
+    const cleanIdentifier = typeof identifier === "string" ? identifier.trim() : "";
 
-    // Rate limiting: Max 3 requests per IP and per account per hour
-    const rateLimitCheck = await checkPasswordResetRateLimit(ip, identifier, country);
+    if (!cleanIdentifier) {
+      return { success: false, error: "Please provide a valid username or email." };
+    }
+
+    // Atomic Token Bucket gate for password reset (3 burst tokens, refills +1 every 20m)
+    const bucket = await consumeTokenBucket({
+      tier: "PASSWORD_RESET",
+      ip,
+      identifier: cleanIdentifier,
+      userAgent,
+      country,
+      bypass: isIpWhitelisted(ip),
+    });
+    if (!bucket.allowed) {
+      return {
+        success: false,
+        error: `Too many password reset requests. Please retry in ${bucket.retryAfterSeconds} second(s).`,
+      };
+    }
+
+    // Account & IP hourly quota telemetry check
+    const rateLimitCheck = await checkPasswordResetRateLimit(ip, cleanIdentifier, country);
     if (!rateLimitCheck.allowed) {
       return { success: false, error: rateLimitCheck.error };
     }
@@ -269,44 +469,43 @@ export async function resetPasswordRequest(identifier) {
     const user = await prisma.user.findFirst({ 
       where: { 
         OR: [
-          { email: identifier },
-          { username: identifier }
+          { email: cleanIdentifier },
+          { username: cleanIdentifier }
         ]
       } 
     });
 
-    if (!user) {
-      // Return success anyway to prevent enumeration
+    if (!user || !user.isActive) {
+      // Return success anyway to prevent user or account-status enumeration
       return { success: true, message: "If this account exists, a reset link has been dispatched." };
     }
 
-    // Generate secure token
-    const crypto = require('crypto');
-    const resetToken = crypto.randomBytes(32).toString('hex');
-    const resetTokenExpiry = new Date(Date.now() + 1000 * 60 * 30); // 30 minutes
+    // Generate cryptographically random token and store only its SHA-256 hash in the DB
+    const resetToken = crypto.randomBytes(32).toString("hex");
+    const resetTokenHash = crypto.createHash("sha256").update(resetToken).digest("hex");
+    const resetTokenExpiry = new Date(Date.now() + 1000 * 60 * 15); // 15 minutes
 
     await prisma.user.update({
       where: { id: user.id },
-      data: { resetToken, resetTokenExpiry }
+      data: { resetToken: resetTokenHash, resetTokenExpiry }
     });
 
     const hostUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-    const resetUrl = `${hostUrl}/sudo/reset-password/${resetToken}`;
-    console.log(`[SECURE_LOG] Reset URL for ${user.email}: ${resetUrl}`);
 
-    // Dispatch beautiful HTML email asynchronously to primary email
-    sendPasswordResetEmail(user.email, resetToken, hostUrl).catch(console.error);
+    // Dispatch HTML reset email asynchronously to primary email (never log raw token/URL)
+    sendPasswordResetEmail(user.email, resetToken, hostUrl).catch((err) =>
+      console.error("Failed to dispatch primary reset email:", err.message)
+    );
 
-    // If an alternate email exists, send it there too!
     if (user.alternateEmail) {
-      console.log(`[SECURE_LOG] Also dispatching to alternate email: ${user.alternateEmail}`);
-      sendPasswordResetEmail(user.alternateEmail, resetToken, hostUrl).catch(console.error);
+      sendPasswordResetEmail(user.alternateEmail, resetToken, hostUrl).catch((err) =>
+        console.error("Failed to dispatch alternate reset email:", err.message)
+      );
     }
 
     return {
       success: true,
-      message: "If this account exists, a reset link has been dispatched to your primary and alternative email addresses.",
-      ...(process.env.NODE_ENV === "development" ? { _devUrl: resetUrl } : {})
+      message: "If this account exists, a 15-minute reset link has been dispatched to your primary and alternative email addresses."
     };
   } catch (error) {
     console.error("Reset Password Error:", error);
@@ -319,9 +518,14 @@ export async function resetPasswordWithToken(token, newPassword) {
     const headerList = await headers();
     const ip = getClientIp(headerList);
 
-    const user = await prisma.user.findUnique({ where: { resetToken: token } });
+    if (!token || typeof token !== "string" || token.length < 32) {
+      return { success: false, error: "This password reset link is invalid or has expired." };
+    }
 
-    if (!user || !user.resetTokenExpiry || user.resetTokenExpiry < new Date()) {
+    const resetTokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const user = await prisma.user.findUnique({ where: { resetToken: resetTokenHash } });
+
+    if (!user || !user.isActive || !user.resetTokenExpiry || user.resetTokenExpiry < new Date()) {
       return { success: false, error: "This password reset link is invalid or has expired." };
     }
 
@@ -332,23 +536,45 @@ export async function resetPasswordWithToken(token, newPassword) {
 
     const passwordHash = await bcrypt.hash(newPassword, 12);
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        passwordHash,
-        resetToken: null,
-        resetTokenExpiry: null
+    // Atomic single-use token consumption + session revocation prevents parallel race reuse
+    const consumed = await prisma.$transaction(async (tx) => {
+      const updated = await tx.user.updateMany({
+        where: {
+          id: user.id,
+          resetToken: resetTokenHash,
+          isActive: true,
+          resetTokenExpiry: { gt: new Date() },
+        },
+        data: {
+          passwordHash,
+          resetToken: null,
+          resetTokenExpiry: null,
+        },
+      });
+
+      if (updated.count === 0) {
+        return false;
       }
+
+      await tx.session.updateMany({
+        where: { userId: user.id, isRevoked: false },
+        data: { isRevoked: true },
+      });
+
+      return true;
     });
 
-    // SECURITY: Automatically revoke all active sessions when the password is changed
-    await prisma.session.updateMany({
-      where: { userId: user.id, isRevoked: false },
-      data: { isRevoked: true }
-    });
+    if (!consumed) {
+      return { success: false, error: "This password reset link has already been used or expired." };
+    }
 
-    // Emergency Self-Healing: Automatically unban the user's current IP upon successful password reset!
-    await unbanIp(ip);
+    // Emergency Self-Healing: Unban caller IP and clear login buckets for this IP/account
+    await Promise.all([
+      unbanIp(ip),
+      resetTokenBucket(`AUTH_LOGIN:${ip.trim().toLowerCase()}`).catch(() => {}),
+      user.email ? resetTokenBucket(`AUTH_ACCOUNT:acct:${user.email.toLowerCase()}`.slice(0, 133)).catch(() => {}) : Promise.resolve(),
+      user.username ? resetTokenBucket(`AUTH_ACCOUNT:acct:${user.username.toLowerCase()}`.slice(0, 133)).catch(() => {}) : Promise.resolve(),
+    ]);
 
     return { success: true, message: "Password has been reset successfully. You have been logged out of all devices." };
   } catch (error) {

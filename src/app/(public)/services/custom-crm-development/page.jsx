@@ -6,6 +6,7 @@ import CrmShowcase from "@/components/services/crm/CrmShowcase";
 import CrmProcess from "@/components/services/crm/CrmProcess";
 import CrmCostAndTimeline from "@/components/services/crm/CrmCostAndTimeline";
 import CrmFAQ from "@/components/services/crm/CrmFAQ";
+import ServiceInsightsSection from "@/components/services/ServiceInsightsSection";
 import CrmCTA from "@/components/services/crm/CrmCTA";
 import { prisma } from "@/lib/prisma";
 import PageTracker from "@/components/PageTracker";
@@ -111,6 +112,13 @@ export default async function CrmServicePage() {
       <CrmProcess />
       <CrmCostAndTimeline />
       <CrmFAQ />
+      <ServiceInsightsSection
+        serviceKeys="crm"
+        serviceName="Custom CRM Development"
+        tag="[CRM-GUIDES]"
+        title="Practical CRM Strategy & Architecture Guides"
+        description="How growing teams eliminate subscription seat bloat, connect sales pipelines to fulfillment, and adopt custom CRM workflows."
+      />
       <CrmCTA />
     </>
   );

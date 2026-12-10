@@ -44,8 +44,7 @@ export const metadata = {
 
 export const revalidate = 3600;
 
-export default async function WorkPage(props) {
-  const searchParams = await props?.searchParams;
+export default async function WorkPage() {
   const dossiers = await prisma.dossier.findMany({
     where: { isPublished: true },
     orderBy: { createdAt: "desc" }
@@ -59,7 +58,7 @@ export default async function WorkPage(props) {
       <PageTracker pageType="work" />
       <HeroSection />
       <WorkCaseStudiesHeading />
-      <DossierGrid initialDossiers={dossiers} searchParams={searchParams} />
+      <DossierGrid initialDossiers={dossiers} />
       <WorkCTA />
     </>
   );

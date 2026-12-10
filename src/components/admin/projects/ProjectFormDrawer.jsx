@@ -10,14 +10,8 @@ import { broadcastPushNotification } from '@/actions/push';
 import toast from 'react-hot-toast';
 import ImageCropperModal from '../shared/ImageCropperModal';
 
-export const AVAILABLE_SERVICES = [
-  { id: "erp", label: "Custom ERP Development (SPEC: 01)" },
-  { id: "crm", label: "Custom CRM Development (SPEC: 02)" },
-  { id: "web-mobile", label: "Web & Mobile Applications (SPEC: 03)" },
-  { id: "ai-agents", label: "AI Business Process Automation (SPEC: 04)" },
-  { id: "software-modernization", label: "Legacy Software Modernization (SPEC: 05)" },
-  { id: "security-audit", label: "Application Security Audit (SPEC: 06)" }
-];
+import { AVAILABLE_SERVICES } from '@/data/serviceOptions';
+export { AVAILABLE_SERVICES };
 
 export default function ProjectFormDrawer({ isOpen, onClose, project, onSuccess }) {
   const [activeTab, setActiveTab] = useState('basic');

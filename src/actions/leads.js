@@ -5,7 +5,8 @@ import { verifySession, verifyAdminSession } from "./auth";
 import { revalidatePath } from "next/cache";
 import { sendClientConfirmationEmail } from "@/lib/mail";
 import { headers } from "next/headers";
-import { getClientIp, detectMaliciousPayload, isIpBlocked } from "@/lib/security";
+import { getClientIp, getClientCountry, detectContactSpamOrXss, isIpBlocked, isIpWhitelisted } from "@/lib/security";
+import { consumeTokenBucket } from "@/lib/rateLimit";
 
 export async function getLeads() {
   const session = await verifyAdminSession();
@@ -26,6 +27,8 @@ export async function createLead(formData) {
   try {
     const headerList = await headers();
     const ip = getClientIp(headerList);
+    const country = getClientCountry(headerList);
+    const userAgent = headerList.get("user-agent") || null;
 
     // 1. Perimeter check: Blocked IP check
     const blockStatus = await isIpBlocked(ip);
@@ -40,33 +43,54 @@ export async function createLead(formData) {
       return { success: true, lead: { id: "bot-deflected" } };
     }
 
-    // 3. Anti-Spam Rate Limiter: Max 5 lead submissions per IP per 15 minutes
-    const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000);
-    const recentSubmissions = await prisma.lead.count({
-      where: {
-        createdAt: { gte: fifteenMinsAgo }
-      }
+    // 3. Per-IP Atomic Token Bucket Rate Limiter (fixes global count race/lockout)
+    const bucket = await consumeTokenBucket({
+      tier: "LEAD_FORM",
+      ip,
+      identifier: "createLead",
+      userAgent,
+      country,
+      bypass: isIpWhitelisted(ip),
     });
 
-    if (recentSubmissions >= 5) {
-      return { success: false, error: "Too many inquiries submitted from this network. Please wait 15 minutes." };
+    if (!bucket.allowed) {
+      const waitMins = Math.max(1, Math.ceil(bucket.retryAfterSeconds / 60));
+      return {
+        success: false,
+        error: `Too many inquiries submitted from your network. Please wait ${waitMins} minute(s) and try again.`,
+      };
     }
 
-    const firstName = formData.get("first-name")?.toString().trim();
-    const lastName = formData.get("last-name")?.toString().trim();
-    const email = formData.get("contact-email")?.toString().trim();
-    const phone = formData.get("contact-phone") || null;
-    const rawTimeline = formData.get("timeline");
-    const scope = formData.get("project-scope");
-    const rawComments = formData.get("system-specs") || "";
+    const firstName = formData.get("first-name")?.toString().trim() || "";
+    const lastName = formData.get("last-name")?.toString().trim() || "";
+    const email = formData.get("contact-email")?.toString().trim().toLowerCase() || "";
+    const rawPhone = formData.get("contact-phone")?.toString().trim() || "";
+    const phone = rawPhone ? rawPhone.slice(0, 32) : null;
+    const rawTimeline = formData.get("timeline")?.toString().trim() || "";
+    const scope = formData.get("project-scope")?.toString().trim().slice(0, 120) || "";
+    const rawComments = (formData.get("system-specs")?.toString() || "").trim();
     const requiresNda = formData.get("nda-checkbox") === "on";
 
-    // 4. Payload inspection: check for SQLi or malicious scripts
-    if (detectMaliciousPayload(firstName).isMalicious || 
-        detectMaliciousPayload(lastName).isMalicious || 
-        detectMaliciousPayload(email).isMalicious || 
-        detectMaliciousPayload(rawComments).isMalicious) {
-      return { success: false, error: "Submission rejected: Suspicious character sequence detected." };
+    if (!firstName || !lastName || !email) {
+      return { success: false, error: "Please fill in your name and email address." };
+    }
+
+    if (firstName.length > 100 || lastName.length > 100 || email.length > 160 || rawComments.length > 4000) {
+      return { success: false, error: "Submitted text exceeds maximum allowed length." };
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { success: false, error: "Please enter a valid email address." };
+    }
+
+    // 4. Payload inspection: allow natural English punctuation (apostrophes, quotes) while blocking XSS/SQLi
+    if (
+      detectContactSpamOrXss(firstName).isMalicious ||
+      detectContactSpamOrXss(lastName).isMalicious ||
+      detectContactSpamOrXss(email).isMalicious ||
+      detectContactSpamOrXss(rawComments).isMalicious
+    ) {
+      return { success: false, error: "Submission rejected: Suspicious script or command pattern detected." };
     }
 
     let timeline = 'JUST_EXPLORING';

@@ -6,16 +6,17 @@ import { verifyAdminSession } from "./auth";
 import { headers } from "next/headers";
 import crypto from "crypto";
 
-webpush.setVapidDetails(
-  "mailto:contact@subhamsarkar.dev",
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
-  process.env.VAPID_PRIVATE_KEY
-);
+import { ensureVapidConfigured } from "@/lib/pushProcessor";
 
 export async function recalculateSubscriberState(subscriberId) {
   const subscriber = await prisma.pushSubscription.findUnique({
     where: { id: subscriberId },
-    include: { events: true }
+    include: {
+      events: {
+        orderBy: { createdAt: "desc" },
+        take: 250,
+      },
+    },
   });
 
   if (!subscriber) return;
@@ -94,15 +95,27 @@ export async function recalculateSubscriberState(subscriberId) {
 
 
 
+function isPublicRoutableIp(ip) {
+  if (!ip || ip === "unknown" || ip === "::1" || ip === "127.0.0.1") return false;
+  if (ip.startsWith("10.") || ip.startsWith("192.168.") || ip.startsWith("169.254.") || ip.startsWith("127.")) {
+    return false;
+  }
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return false;
+  const lower = ip.toLowerCase();
+  if (lower.startsWith("fc") || lower.startsWith("fd") || lower.startsWith("fe80:")) return false;
+  return /^[0-9a-f:.]+$/i.test(ip);
+}
+
 export async function savePushSubscription(subscriptionStr, sessionId) {
   try {
     const subscription = JSON.parse(subscriptionStr);
     
     // Telemetry capture
     const headersList = await headers();
-    const forwardedFor = headersList.get('x-forwarded-for');
+    const cfIp = headersList.get('cf-connecting-ip');
     const realIp = headersList.get('x-real-ip');
-    const ip = forwardedFor ? forwardedFor.split(',')[0].trim() : (realIp || 'unknown');
+    const forwardedFor = headersList.get('x-forwarded-for');
+    const ip = (cfIp || realIp || (forwardedFor ? forwardedFor.split(',')[0] : '') || 'unknown').trim();
 
     let countryCode = null;
     let countryName = null;
@@ -110,11 +123,14 @@ export async function savePushSubscription(subscriptionStr, sessionId) {
     let isVpn = false;
     let ipHash = null;
 
-    if (ip && ip !== 'unknown' && ip !== '::1' && ip !== '127.0.0.1' && !ip.startsWith('192.168.')) {
+    if (isPublicRoutableIp(ip)) {
       try {
         ipHash = crypto.createHash('sha256').update(ip).digest('hex');
 
-        const res = await fetch(`http://ip-api.com/json/${ip}?fields=status,country,countryCode,timezone,proxy,hosting`, { next: { revalidate: 3600 } });
+        const res = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,countryCode,timezone,proxy,hosting`, {
+          next: { revalidate: 3600 },
+          signal: AbortSignal.timeout(2000),
+        });
         if (res.ok) {
           const geoData = await res.json();
           if (geoData.status === 'success') {
@@ -174,6 +190,9 @@ export async function broadcastPushNotification(title, message, url, image, requ
   try {
     const session = await verifyAdminSession();
     if (!session) return { success: false, error: "Unauthorized" };
+    if (!ensureVapidConfigured()) {
+      return { success: false, error: "VAPID push keys are not configured" };
+    }
 
     const subscriptions = await prisma.pushSubscription.findMany();
     
@@ -217,6 +236,9 @@ export async function cancelPushCampaign(campaignId) {
   try {
     const session = await verifyAdminSession();
     if (!session) return { success: false, error: "Unauthorized" };
+    if (!ensureVapidConfigured()) {
+      return { success: false, error: "VAPID push keys are not configured" };
+    }
 
     await prisma.pushCampaign.delete({
       where: { 
@@ -236,6 +258,9 @@ export async function updatePushCampaign(campaignId, data) {
   try {
     const session = await verifyAdminSession();
     if (!session) return { success: false, error: "Unauthorized" };
+    if (!ensureVapidConfigured()) {
+      return { success: false, error: "VAPID push keys are not configured" };
+    }
 
     await prisma.pushCampaign.update({
       where: { 
@@ -256,6 +281,9 @@ export async function deleteCompletedCampaign(campaignId) {
   try {
     const session = await verifyAdminSession();
     if (!session) return { success: false, error: "Unauthorized" };
+    if (!ensureVapidConfigured()) {
+      return { success: false, error: "VAPID push keys are not configured" };
+    }
 
     await prisma.pushCampaign.delete({
       where: { 

@@ -5,7 +5,7 @@
 // ==========================================
 import { getAuthUser, logout } from "@/actions/auth";
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import { prisma } from "@/lib/prisma";
 import SudoSidebar from "@/components/admin/layout/SudoSidebar";
 import SudoTopNav from "@/components/admin/layout/SudoTopNav";
 import { SidebarProvider } from "@/components/admin/layout/SidebarContext";
@@ -16,6 +16,19 @@ export default async function DashboardLayout({ children }) {
   if (!user) {
     redirect("/sudo/login?clear=1");
   }
+
+  const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const [activeBansCount, throttled24h, failedPushCount] = await Promise.all([
+    prisma.blockedIp ? prisma.blockedIp.count({ where: { blockedUntil: { gt: new Date() } } }).catch(() => 0) : 0,
+    prisma.loginAttempt ? prisma.loginAttempt.count({ where: { type: "RATE_LIMIT_429", createdAt: { gte: twentyFourHoursAgo } } }).catch(() => 0) : 0,
+    prisma.pushNotificationQueue ? prisma.pushNotificationQueue.count({ where: { status: "FAILED" } }).catch(() => 0) : 0,
+  ]);
+
+  const systemStatus = {
+    activeBansCount,
+    throttled24h,
+    failedPushCount,
+  };
 
   const handleLogout = async () => {
     "use server";
@@ -32,7 +45,7 @@ export default async function DashboardLayout({ children }) {
         {/* Main Content */}
         <main className="flex-1 flex flex-col h-screen overflow-hidden">
           {/* TopNav Component */}
-          <SudoTopNav user={user} handleLogout={handleLogout} />
+          <SudoTopNav user={user} handleLogout={handleLogout} systemStatus={systemStatus} />
           
           <div className="flex-1 overflow-y-auto p-4 md:p-8 bg-surface relative">
             {/* Animated Background Magic */}

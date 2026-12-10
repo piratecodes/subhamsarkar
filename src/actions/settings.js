@@ -1,17 +1,28 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { verifySession, verifyAdminSession } from "./auth";
-import { revalidatePath } from "next/cache";
+import { verifyAdminSession } from "./auth";
+import { revalidatePath, unstable_cache, updateTag } from "next/cache";
+
+const getCachedSiteSettings = unstable_cache(
+  async () => {
+    const existing = await prisma.siteSettings.findUnique({
+      where: { id: 1 },
+    });
+    if (existing) return existing;
+
+    return prisma.siteSettings.upsert({
+      where: { id: 1 },
+      update: {},
+      create: { id: 1 },
+    });
+  },
+  ["site-settings-v1"],
+  { tags: ["site-settings"], revalidate: 3600 }
+);
 
 export async function getSiteSettings() {
-  const settings = await prisma.siteSettings.upsert({
-    where: { id: 1 },
-    update: {},
-    create: { id: 1 }
-  });
-  
-  return settings;
+  return getCachedSiteSettings();
 }
 
 export async function updateSiteSettings(formData) {
@@ -33,13 +44,14 @@ export async function updateSiteSettings(formData) {
     await prisma.siteSettings.upsert({
       where: { id: 1 },
       update: data,
-      create: { id: 1, ...data }
+      create: { id: 1, ...data },
     });
 
-    revalidatePath('/sudo/settings');
-    revalidatePath('/', 'layout');
-    revalidatePath('/privacy-policy');
-    revalidatePath('/terms-and-conditions');
+    updateTag("site-settings");
+    revalidatePath("/sudo/settings");
+    revalidatePath("/", "layout");
+    revalidatePath("/privacy-policy");
+    revalidatePath("/terms-and-conditions");
 
     return { success: true };
   } catch (error) {

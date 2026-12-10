@@ -11,6 +11,7 @@ import dynamic from 'next/dynamic';
 import ImageCropperModal from '../shared/ImageCropperModal';
 import { uploadMedia, deleteMediaFiles } from '@/actions/media';
 import { buildInsightAutoGraph, formatKolkataIsoDate } from '@/lib/schema/insight';
+import { AVAILABLE_SERVICES, parseAssignedServices } from '@/data/serviceOptions';
 
 const JoditEditor = dynamic(() => import('jodit-react'), { ssr: false });
 
@@ -47,6 +48,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
   const [broadcastOnPublish, setBroadcastOnPublish] = useState(false);
   const [existingCategories, setExistingCategories] = useState([]);
   const [query, setQuery] = useState('');
+  const [serviceQuery, setServiceQuery] = useState('');
   
   const [editorContent, setEditorContent] = useState('');
   const editorRef = useRef(null);
@@ -54,6 +56,14 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
   const filteredCategories = query === '' 
     ? existingCategories 
     : existingCategories.filter((cat) => cat.toLowerCase().includes(query.toLowerCase()));
+
+  const filteredServices = serviceQuery === ''
+    ? AVAILABLE_SERVICES
+    : AVAILABLE_SERVICES.filter(
+        (srv) =>
+          srv.label.toLowerCase().includes(serviceQuery.toLowerCase()) ||
+          srv.id.toLowerCase().includes(serviceQuery.toLowerCase())
+      );
 
   useEffect(() => {
     getInsightCategories().then(res => {
@@ -89,6 +99,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
     coverImage: null,
     coverImageAlt: '',
     category: '',
+    assignedServices: [],
     customAuthor: '',
     readTime: '5 Min',
     faqs: [],
@@ -135,6 +146,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
         coverImage: insight.coverImage || null,
         coverImageAlt: insight.coverImageAlt || '',
         category: insight.category || '',
+        assignedServices: parseAssignedServices(insight.assignedServices),
         customAuthor: insight.customAuthor || '',
         readTime: insight.readTime || '5 Min',
         faqs: Array.isArray(parsedFaqs) ? parsedFaqs : [],
@@ -589,6 +601,104 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
                             <label className="block text-sm font-bold text-on-surface mb-1">Est. Reading Time</label>
                             <input type="text" value={formData.readTime} onChange={e => setFormData({...formData, readTime: e.target.value})} className="w-full p-3 bg-surface-container hover:bg-surface-container-high border border-outline/20 rounded-xl focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm shadow-sm hover:shadow-md" placeholder="e.g. 5 Min" />
                           </div>
+                        </motion.div>
+
+                        <motion.div variants={itemVariants} className="relative">
+                          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <label className="block text-sm font-bold text-on-surface">
+                              Feature on Service Pages (Multi-Select)
+                            </label>
+                            <span className="text-[11px] font-medium text-secondary">
+                              Matches insights to service showcase pages strictly
+                            </span>
+                          </div>
+
+                          <Combobox
+                            value={formData.assignedServices || []}
+                            onChange={(val) => setFormData(prev => ({ ...prev, assignedServices: val }))}
+                            multiple
+                          >
+                            <div className="relative z-20">
+                              <div className="min-h-[50px] p-2.5 bg-surface-container hover:bg-surface-container-high rounded-xl border border-outline/20 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10 transition-all shadow-sm flex flex-wrap items-center gap-2">
+                                {(formData.assignedServices || []).map((serviceId) => {
+                                  const srv = AVAILABLE_SERVICES.find(s => s.id === serviceId) || { label: serviceId, id: serviceId };
+                                  return (
+                                    <span
+                                      key={serviceId}
+                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/15 text-primary border border-primary/30 text-xs font-bold font-display"
+                                    >
+                                      <span>{srv.label}</span>
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setFormData(prev => ({
+                                            ...prev,
+                                            assignedServices: (prev.assignedServices || []).filter(s => s !== serviceId)
+                                          }));
+                                        }}
+                                        className="hover:text-error transition-colors p-0.5 rounded-full"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    </span>
+                                  );
+                                })}
+
+                                <div className="flex-1 min-w-[160px] flex items-center">
+                                  <ComboboxInput
+                                    className="w-full bg-transparent p-1 text-sm text-on-surface focus:outline-none placeholder:text-secondary/60"
+                                    placeholder={(formData.assignedServices || []).length ? "Add another service..." : "Select target service pages..."}
+                                    value={serviceQuery}
+                                    onChange={(event) => setServiceQuery(event.target.value)}
+                                  />
+                                </div>
+
+                                <ComboboxButton className="pr-2">
+                                  <ChevronsUpDown className="w-4 h-4 text-secondary hover:text-on-surface transition-colors" />
+                                </ComboboxButton>
+                              </div>
+
+                              <Transition
+                                as={Fragment}
+                                leave="transition ease-in duration-100"
+                                leaveFrom="opacity-100"
+                                leaveTo="opacity-0"
+                                afterLeave={() => setServiceQuery('')}
+                              >
+                                <ComboboxOptions className="absolute mt-1 max-h-60 w-full overflow-auto rounded-xl bg-surface-container border border-outline/20 py-1 text-base shadow-2xl focus:outline-none sm:text-sm z-30">
+                                  {filteredServices.length === 0 ? (
+                                    <div className="py-2.5 px-4 text-xs text-secondary">No matching services</div>
+                                  ) : (
+                                    filteredServices.map((srv) => {
+                                      const isSelected = (formData.assignedServices || []).includes(srv.id);
+                                      return (
+                                        <ComboboxOption
+                                          key={srv.id}
+                                          value={srv.id}
+                                          className={({ active }) => `relative cursor-pointer select-none py-2.5 pl-10 pr-4 ${active ? 'bg-primary/10 text-primary' : 'text-on-surface'}`}
+                                        >
+                                          <div className="flex items-center justify-between gap-2">
+                                            <span className={`block truncate ${isSelected ? 'font-bold text-primary' : 'font-medium'}`}>
+                                              {srv.label}
+                                            </span>
+                                            <span className="font-mono text-[10px] text-secondary bg-surface-container-high px-2 py-0.5 rounded shrink-0">
+                                              {srv.id}
+                                            </span>
+                                          </div>
+                                          {isSelected && (
+                                            <span className="absolute inset-y-0 left-0 flex items-center pl-3">
+                                              <Check className="w-4 h-4 text-primary" />
+                                            </span>
+                                          )}
+                                        </ComboboxOption>
+                                      );
+                                    })
+                                  )}
+                                </ComboboxOptions>
+                              </Transition>
+                            </div>
+                          </Combobox>
                         </motion.div>
 
                         <motion.div variants={itemVariants} className="group">

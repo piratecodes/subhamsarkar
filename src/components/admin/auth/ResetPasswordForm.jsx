@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { resetPasswordWithToken } from "@/actions/auth";
 import { useRouter } from "next/navigation";
-import { Lock, ArrowRight, Loader2, Fingerprint } from "lucide-react";
+import { Lock, ArrowRight, Loader2, Fingerprint, Eye, EyeOff } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
@@ -12,16 +12,22 @@ import logo from "@/assets/logo.png";
 export default function ResetPasswordForm({ token }) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [particles, setParticles] = useState([]);
 
-  // Generate 15 random particles for the background
-  const particles = Array.from({ length: 15 }).map((_, i) => ({
-    id: i,
-    size: Math.random() * 6 + 2,
-    x: Math.random() * 100,
-    y: Math.random() * 100,
-    duration: Math.random() * 20 + 10,
-    delay: Math.random() * 5
-  }));
+  useEffect(() => {
+    setParticles(
+      Array.from({ length: 15 }).map((_, i) => ({
+        id: i,
+        size: Math.random() * 6 + 2,
+        x: Math.random() * 100,
+        y: Math.random() * 100,
+        duration: Math.random() * 20 + 10,
+        delay: Math.random() * 5,
+      }))
+    );
+  }, []);
 
   async function handleReset(e) {
     e.preventDefault();
@@ -160,11 +166,19 @@ export default function ResetPasswordForm({ token }) {
               </div>
               <input
                 name="newPassword"
-                type="password"
+                type={showNewPassword ? "text" : "password"}
                 required
                 placeholder="New Passkey"
-                className="block w-full pl-12 pr-4 py-3.5 border border-outline/20 rounded-2xl bg-surface-container/50 text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 focus:bg-surface-container transition-all shadow-inner backdrop-blur-sm"
+                className="block w-full pl-12 pr-12 py-3.5 border border-outline/20 rounded-2xl bg-surface-container/50 text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 focus:bg-surface-container transition-all shadow-inner backdrop-blur-sm"
               />
+              <button
+                type="button"
+                onClick={() => setShowNewPassword((prev) => !prev)}
+                aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                className="absolute inset-y-0 right-0 pr-4 flex items-center text-on-surface-variant/60 hover:text-primary transition-colors"
+              >
+                {showNewPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
               <div className="absolute inset-0 -z-10 bg-primary/0 group-hover/input:bg-primary/5 rounded-2xl transition-colors blur-xl"></div>
             </div>
             
@@ -174,11 +188,19 @@ export default function ResetPasswordForm({ token }) {
               </div>
               <input
                 name="confirmPassword"
-                type="password"
+                type={showConfirmPassword ? "text" : "password"}
                 required
                 placeholder="Confirm Passkey"
-                className="block w-full pl-12 pr-4 py-3.5 border border-outline/20 rounded-2xl bg-surface-container/50 text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 focus:bg-surface-container transition-all shadow-inner backdrop-blur-sm"
+                className="block w-full pl-12 pr-12 py-3.5 border border-outline/20 rounded-2xl bg-surface-container/50 text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 focus:bg-surface-container transition-all shadow-inner backdrop-blur-sm"
               />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                className="absolute inset-y-0 right-0 pr-4 flex items-center text-on-surface-variant/60 hover:text-primary transition-colors"
+              >
+                {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
               <div className="absolute inset-0 -z-10 bg-primary/0 group-hover/input:bg-primary/5 rounded-2xl transition-colors blur-xl"></div>
             </div>
           </div>

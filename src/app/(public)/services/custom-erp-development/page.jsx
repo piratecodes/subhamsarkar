@@ -6,6 +6,7 @@ import ErpModules from "@/components/services/erp/ErpModules";
 import ErpProcess from "@/components/services/erp/ErpProcess";
 import ErpCostAndTimeline from "@/components/services/erp/ErpCostAndTimeline";
 import ErpFAQ from "@/components/services/erp/ErpFAQ";
+import ServiceInsightsSection from "@/components/services/ServiceInsightsSection";
 import ErpCTA from "@/components/services/erp/ErpCTA";
 import { prisma } from "@/lib/prisma";
 import PageTracker from "@/components/PageTracker";
@@ -111,6 +112,13 @@ export default async function ErpServicePage() {
       <ErpProcess />
       <ErpCostAndTimeline />
       <ErpFAQ />
+      <ServiceInsightsSection
+        serviceKeys="erp"
+        serviceName="Custom ERP Development"
+        tag="[ERP-GUIDES]"
+        title="Practical Custom ERP Guides for Business Leaders"
+        description="Real-world advice on ERP scoping, build-vs-buy trade-offs, data migration, and rolling out new operations software smoothly."
+      />
       <ErpCTA />
     </>
   );

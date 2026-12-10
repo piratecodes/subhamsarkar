@@ -4,6 +4,7 @@ import DisciplineStrip from "@/components/landing/DisciplineStrip";
 import ValueProposition from "@/components/landing/ValueProposition";
 import TrustStrip from "@/components/landing/TrustStrip";
 import FeaturedWork from "@/components/landing/FeaturedWork";
+import LatestInsights from "@/components/landing/LatestInsights";
 import ClosingCTA from "@/components/landing/ClosingCTA";
 import { prisma } from "@/lib/prisma";
 import { getSiteSettings } from "@/actions/settings";
@@ -61,6 +62,7 @@ export default async function Home() {
       <ValueProposition />
       <TrustStrip />
       <FeaturedWork featuredDossiers={featuredDossiers} />
+      <LatestInsights />
       <ClosingCTA />
     </>
   );

@@ -4,6 +4,17 @@ import { prisma } from "@/lib/prisma";
 import { verifySession, verifyAdminSession } from "./auth";
 import { revalidatePath } from "next/cache";
 import { deleteMediaFiles } from "./media";
+import { SERVICE_ROUTES } from "@/data/serviceOptions";
+
+function revalidateDossierRoutes() {
+  revalidatePath("/");
+  revalidatePath("/work");
+  revalidatePath("/sitemap.xml");
+  revalidatePath("/sudo/projects");
+  for (const route of SERVICE_ROUTES) {
+    revalidatePath(route);
+  }
+}
 
 export async function getProjects() {
   const session = await verifySession();
@@ -55,7 +66,7 @@ export async function createProject(formData) {
       }
     });
     
-    revalidatePath("/sudo/projects");
+    revalidateDossierRoutes();
     return { success: true, project };
   } catch (error) {
     console.error("Failed to create project:", error);
@@ -118,7 +129,7 @@ export async function updateProject(id, formData) {
       }
     }
 
-    revalidatePath("/sudo/projects");
+    revalidateDossierRoutes();
     return { success: true, project };
   } catch (error) {
     console.error("Failed to update project:", error);
@@ -150,7 +161,7 @@ export async function deleteProject(id) {
       }
     }
 
-    revalidatePath("/sudo/projects");
+    revalidateDossierRoutes();
     return { success: true };
   } catch (error) {
     console.error("Failed to delete project:", error);

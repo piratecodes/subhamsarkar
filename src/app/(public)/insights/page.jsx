@@ -12,8 +12,7 @@ export const metadata = buildMetadata({
 });
 export const revalidate = 300;
 
-export default async function InsightsPage(props) {
-  const searchParams = await props?.searchParams;
+export default async function InsightsPage() {
   let insights = [];
   let categories = [];
 
@@ -120,7 +119,7 @@ export default async function InsightsPage(props) {
         </div>
       </div>
 
-      <InsightClientGrid initialBlogs={insights} categories={categories} searchParams={searchParams} />
+      <InsightClientGrid initialBlogs={insights} categories={categories} />
     </main>
   );
 }

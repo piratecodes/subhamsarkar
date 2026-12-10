@@ -1,4 +1,4 @@
-import { getSecurityOverview, getActiveBans, getRecentSecurityLogs } from "@/actions/security";
+import { getSecurityOverview, getActiveBans, getRecentSecurityLogs, getTokenBucketsAction } from "@/actions/security";
 import { getAuthUser } from "@/actions/auth";
 import { getClientIp, isIpWhitelisted } from "@/lib/security";
 import { headers } from "next/headers";
@@ -19,15 +19,17 @@ export default async function SecurityPage() {
   const currentIp = getClientIp(headerList);
   const isWhitelisted = isIpWhitelisted(currentIp);
 
-  const [overviewRes, bansRes, logsRes] = await Promise.all([
+  const [overviewRes, bansRes, logsRes, bucketsRes] = await Promise.all([
     getSecurityOverview(),
     getActiveBans(),
     getRecentSecurityLogs(40),
+    getTokenBucketsAction(),
   ]);
 
   const stats = overviewRes.success ? overviewRes.stats : { activeBans: 0, recentFailures: 0, status: "Nominal" };
   const bans = bansRes.success ? bansRes.bans : [];
   const logs = logsRes.success ? logsRes.logs : [];
+  const tokenBuckets = bucketsRes.success ? bucketsRes.telemetry : { policies: [], buckets: [], totals: {} };
 
   return (
     <div className="container">
@@ -35,6 +37,7 @@ export default async function SecurityPage() {
         initialStats={stats}
         initialBans={bans}
         initialLogs={logs}
+        initialTokenBuckets={tokenBuckets}
         currentUser={currentUser}
         currentClientIp={currentIp}
         isCurrentIpWhitelisted={isWhitelisted}

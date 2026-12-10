@@ -6,6 +6,7 @@ import MigrationShowcase from "@/components/services/migration/MigrationShowcase
 import MigrationProcess from "@/components/services/migration/MigrationProcess";
 import LegacyCostAndTimeline from "@/components/services/migration/LegacyCostAndTimeline";
 import MigrationFAQ from "@/components/services/migration/MigrationFAQ";
+import ServiceInsightsSection from "@/components/services/ServiceInsightsSection";
 import MigrationCTA from "@/components/services/migration/MigrationCTA";
 import { prisma } from "@/lib/prisma";
 import PageTracker from "@/components/PageTracker";
@@ -112,6 +113,13 @@ export default async function SoftwareModernizationServicePage() {
       <MigrationProcess />
       <LegacyCostAndTimeline />
       <MigrationFAQ />
+      <ServiceInsightsSection
+        serviceKeys={["software-modernization", "legacy-migration"]}
+        serviceName="Legacy Software Modernization"
+        tag="[MODERNIZATION-GUIDES]"
+        title="Practical Legacy Migration & Refactoring Guides"
+        description="Safe patterns for upgrading aging databases, retiring fragile spreadsheets, and modernizing live business systems without downtime."
+      />
       <MigrationCTA />
     </>
   );

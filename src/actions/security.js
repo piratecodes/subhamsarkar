@@ -2,7 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { verifySession, getAuthUser } from "./auth";
-import { unbanIp, blockIp, purgeOldSecurityData } from "@/lib/security";
+import { unbanIp, blockIp, purgeOldSecurityData, runSecurityDigest } from "@/lib/security";
+import { getTokenBucketTelemetry, resetTokenBucket } from "@/lib/rateLimit";
 import { revalidatePath } from "next/cache";
 
 // Security Gatekeeper: Ensure user has administrative privileges
@@ -24,10 +25,13 @@ export async function getSecurityOverview() {
     const now = new Date();
     const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
-    const [activeBansCount, recentFailuresCount, totalBansAllTime] = await Promise.all([
+    const [activeBansCount, recentFailuresCount, totalBansAllTime, throttled24h, digestState, bucketTelemetry] = await Promise.all([
       prisma.blockedIp ? prisma.blockedIp.count({ where: { blockedUntil: { gt: now } } }) : 0,
       prisma.loginAttempt ? prisma.loginAttempt.count({ where: { success: false, createdAt: { gte: twentyFourHoursAgo } } }) : 0,
-      prisma.blockedIp ? prisma.blockedIp.count() : 0
+      prisma.blockedIp ? prisma.blockedIp.count() : 0,
+      prisma.loginAttempt ? prisma.loginAttempt.count({ where: { type: "RATE_LIMIT_429", createdAt: { gte: twentyFourHoursAgo } } }) : 0,
+      prisma.securityDigestState ? prisma.securityDigestState.findUnique({ where: { id: 1 } }) : null,
+      getTokenBucketTelemetry()
     ]);
 
     return {
@@ -36,6 +40,10 @@ export async function getSecurityOverview() {
         activeBans: activeBansCount,
         recentFailures: recentFailuresCount,
         totalBansAllTime,
+        throttled24h,
+        activeBuckets: bucketTelemetry?.totals?.activeBuckets || 0,
+        throttledBucketsNow: bucketTelemetry?.totals?.throttledNow || 0,
+        lastDigestAt: digestState?.lastDigestAt || null,
         status: activeBansCount > 0 ? "Threat Contained" : "Nominal"
       }
     };
@@ -226,10 +234,11 @@ export async function refreshSecurityDataAction() {
   try {
     await enforceAdminPrivileges();
 
-    const [overviewRes, bansRes, logsRes] = await Promise.all([
+    const [overviewRes, bansRes, logsRes, tokenBuckets] = await Promise.all([
       getSecurityOverview(),
       getActiveBans(),
       getRecentSecurityLogs(40),
+      getTokenBucketTelemetry(),
     ]);
 
     return {
@@ -237,9 +246,49 @@ export async function refreshSecurityDataAction() {
       stats: overviewRes.success ? overviewRes.stats : null,
       bans: bansRes.success ? bansRes.bans : [],
       logs: logsRes.success ? logsRes.logs : [],
+      tokenBuckets,
     };
   } catch (error) {
     return { success: false, error: error.message || "Failed to refresh telemetry." };
+  }
+}
+
+export async function getTokenBucketsAction() {
+  try {
+    await enforceAdminPrivileges();
+    const telemetry = await getTokenBucketTelemetry();
+    return { success: true, telemetry };
+  } catch (error) {
+    return { success: false, error: error.message || "Failed to load token bucket telemetry." };
+  }
+}
+
+export async function resetTokenBucketAction(bucketKey) {
+  try {
+    await enforceAdminPrivileges();
+    if (!bucketKey) return { success: false, error: "Bucket key required." };
+    await resetTokenBucket(bucketKey);
+    revalidatePath("/sudo/security");
+    return {
+      success: true,
+      message: bucketKey === "*" ? "All token buckets refilled." : `Bucket ${bucketKey} refilled to full capacity.`,
+    };
+  } catch (error) {
+    return { success: false, error: error.message || "Failed to reset token bucket." };
+  }
+}
+
+export async function triggerSecurityDigestAction() {
+  try {
+    await enforceAdminPrivileges();
+    const res = await runSecurityDigest({ force: true });
+    revalidatePath("/sudo/security");
+    return {
+      success: true,
+      message: `Security digest sent (${res.totalHoneypotProbes || 0} probes, ${res.totalQuarantines || 0} bans, ${res.totalRateLimit429 || 0} throttles).`,
+    };
+  } catch (error) {
+    return { success: false, error: error.message || "Failed to dispatch security digest." };
   }
 }
 

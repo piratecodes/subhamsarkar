@@ -6,6 +6,7 @@ import SecurityShowcase from "@/components/services/security-audit/SecurityShowc
 import SecurityProcess from "@/components/services/security-audit/SecurityProcess";
 import SecurityCostAndTimeline from "@/components/services/security-audit/SecurityCostAndTimeline";
 import SecurityFAQ from "@/components/services/security-audit/SecurityFAQ";
+import ServiceInsightsSection from "@/components/services/ServiceInsightsSection";
 import SecurityCTA from "@/components/services/security-audit/SecurityCTA";
 import { prisma } from "@/lib/prisma";
 import PageTracker from "@/components/PageTracker";
@@ -111,6 +112,13 @@ export default async function SecurityAuditServicePage() {
       <SecurityProcess />
       <SecurityCostAndTimeline />
       <SecurityFAQ />
+      <ServiceInsightsSection
+        serviceKeys="security-audit"
+        serviceName="Application Security Audits"
+        tag="[SECURITY-GUIDES]"
+        title="Practical Application Security & Hardening Guides"
+        description="Plain-English checklists on rate limiting, auth token safety, firewall defenses, and closing high-risk gaps before launch."
+      />
       <SecurityCTA />
     </>
   );
