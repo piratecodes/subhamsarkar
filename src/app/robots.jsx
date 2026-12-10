@@ -18,7 +18,16 @@ export default function robots() {
         'Googlebot-Video'
       ],
       allow: '/',
-      disallow: ['/sudo/', '/sudo', '/api/', '/cdn-cgi/', '/~subhamsarkar.dev/'],
+      disallow: [
+        '/sudo/',
+        '/sudo',
+        '/api/',
+        '/cdn-cgi/',
+        '/~subhamsarkar.dev/',
+        '/api/internal/prisma-studio',
+        '/api/internal/config-export',
+        '/dashboard/analytics/raw',
+      ],
     },
     sitemap: [
       'https://subhamsarkar.dev/sitemap.xml',

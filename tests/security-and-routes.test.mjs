@@ -40,7 +40,7 @@ async function run() {
     resetTokenBucket,
     isVerifiedSeoCrawler,
   } = await import("@/lib/rateLimit");
-  const { getClientIp, detectContactSpamOrXss, isSearchEngineBot } = await import("@/lib/security");
+  const { getClientIp, detectContactSpamOrXss, isSearchEngineBot, HONEYPOT_PATHS } = await import("@/lib/security");
   const { resolveSafeRedirectUrl } = await import("@/lib/urlSafety");
   const { parseAssignedServices } = await import("@/data/serviceOptions");
 
@@ -137,6 +137,49 @@ async function run() {
   ]) {
     const req = { headers: new Headers({ "user-agent": botUa }) };
     assert.equal(isSearchEngineBot(req), true, `Crawler must be exempted for SEO/GEO/AEO: ${botUa}`);
+  }
+
+  // 2c. Honeypot coverage & zero-false-positive check against real routes
+  const matchesHoneypot = (p) =>
+    HONEYPOT_PATHS.some((trap) => p === trap || p.startsWith(`${trap}/`) || p.endsWith(trap));
+
+  for (const trapPath of [
+    "/api/internal/config-export",
+    "/api/internal/prisma-studio",
+    "/api/v1/users/export",
+    "/admin",
+    "/admin/backups/dump",
+    "/dashboard/analytics/raw",
+    "/internal/debug/logs",
+    "/.env",
+    "/.env.production",
+    "/.git/config",
+    "/backup.sql",
+    "/db_backup.zip",
+    "/config.json",
+    "/secrets.yml",
+    "/phpinfo.php",
+    "/wp-admin",
+    "/wp-login.php",
+    "/phpmyadmin",
+    "/administrator",
+    "/cpanel",
+    "/graphql/console",
+  ]) {
+    assert.equal(matchesHoneypot(trapPath), true, `Honeypot must intercept trap path: ${trapPath}`);
+  }
+
+  for (const realPath of [
+    "/",
+    "/sudo",
+    "/sudo/security",
+    "/api/health",
+    "/api/track",
+    "/insights/custom-admin-erp",
+    "/services/custom-crm-development",
+    "/work",
+  ]) {
+    assert.equal(matchesHoneypot(realPath), false, `Real route must NEVER match honeypot: ${realPath}`);
   }
 
   // 3. Open redirect protection on /api/push/track

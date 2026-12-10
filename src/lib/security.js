@@ -62,22 +62,46 @@ export const SECURITY_CONFIG = {
   DUMMY_BCRYPT_HASH: "$2a$12$e8uqf91E6qH8zV4R3K0HKeOqf2H1c5K7U4l0V9Z1m8B2b7X9p0Y0G" // Constant-time salt
 };
 
-// Known vulnerability scanner & bot exploit paths
+// Known vulnerability scanner, decoy Next.js/Prisma, & exploit paths
 export const HONEYPOT_PATHS = [
+  // CMS / Legacy probes (actively scanned in live traffic)
   "/wp-login.php",
   "/wp-admin",
   "/wp-content",
   "/wp-includes",
   "/xmlrpc.php",
-  "/.env",
   "/phpmyadmin",
-  "/.git",
-  "/.aws",
   "/admin.php",
+  "/phpinfo.php",
+  "/server-status",
   "/cgi-bin",
   "/shell.php",
+  "/cpanel",
+  "/administrator",
+  "/telescope",
+  // Secrets, dotfiles & DB dumps
+  "/.env",
+  "/.env.local",
+  "/.env.production",
+  "/.env.staging",
+  "/.git",
+  "/.aws",
   "/config.json",
-  "/telescope"
+  "/secrets.yml",
+  "/backup.sql",
+  "/db_backup.zip",
+  "/db/backup.sql",
+  "/backups",
+  // Fake Admin, Internal API & Next.js/Prisma decoys (zero overlap with /sudo)
+  "/admin",
+  "/dashboard",
+  "/internal",
+  "/api/internal",
+  "/api/v1",
+  "/api/v3",
+  "/api/staging",
+  "/api/graphql",
+  "/graphql"
 ];
 
 /**
