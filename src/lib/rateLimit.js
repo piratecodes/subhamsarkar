@@ -54,9 +54,9 @@ export const BUCKET_POLICIES = {
   PUBLIC_PAGE: {
     tier: "PUBLIC_PAGE",
     label: "Public Web Routes",
-    capacity: 60,
-    refillPerSec: 2, // 120 per min sustained
-    windowDesc: "60 burst tokens, refills +2/sec",
+    capacity: 120,
+    refillPerSec: 5, // 300 per min sustained so multi-tab / prefetch browsing never drops
+    windowDesc: "120 burst tokens, refills +5/sec",
     persistEveryHit: false,
   },
   SEO_CRAWLER: {
@@ -147,6 +147,9 @@ export async function isVerifiedSeoCrawler(ip, userAgent = "") {
     ua.includes("googlebot") ||
     ua.includes("adsbot-google") ||
     ua.includes("mediapartners-google") ||
+    ua.includes("feedfetcher-google") ||
+    ua.includes("google-inspectiontool") ||
+    ua.includes("googleother") ||
     ua.includes("bingbot") ||
     ua.includes("applebot") ||
     ua.includes("yandexbot") ||

@@ -97,13 +97,39 @@ export function isSearchEngineBot(headersOrRequest) {
   const ua = userAgent.toLowerCase();
 
   const KNOWN_SEO_BOTS = [
+    // Google (Search, Inspection, Ads, RSS/Feedfetcher, Gemini/GEO)
     "googlebot",
+    "adsbot-google",
+    "mediapartners-google",
+    "apis-google",
+    "feedfetcher-google",
+    "google-inspectiontool",
+    "googleother",
+    "google-extended",
+    "google-read-aloud",
+    "storebot-google",
+    // Microsoft / Bing / Apple / Yahoo / DuckDuckGo / Yandex / Baidu
     "bingbot",
+    "adidxbot",
     "applebot",
     "duckduckbot",
     "baiduspider",
     "yandexbot",
     "slurp",
+    // AI / GEO / AEO Crawlers (Claude, OpenAI/ChatGPT, Perplexity, Meta, Amazon)
+    "claudebot",
+    "claude-web",
+    "claude-user",
+    "claude-searchbot",
+    "anthropic-ai",
+    "gptbot",
+    "oai-searchbot",
+    "chatgpt-user",
+    "perplexitybot",
+    "perplexity-user",
+    "meta-externalagent",
+    "amazonbot",
+    // Social / Link Preview Crawlers
     "facebot",
     "facebookexternalhit",
     "twitterbot",
@@ -111,12 +137,7 @@ export function isSearchEngineBot(headersOrRequest) {
     "pinterestbot",
     "slackbot",
     "telegrambot",
-    "whatsapp",
-    "gptbot",
-    "claude-web",
-    "perplexitybot",
-    "adsbot-google",
-    "mediapartners-google"
+    "whatsapp"
   ];
 
   return KNOWN_SEO_BOTS.some((bot) => ua.includes(bot));

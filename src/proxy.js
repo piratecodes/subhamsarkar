@@ -119,6 +119,15 @@ export async function proxy(request) {
     }
 
     if (!isCronApi) {
+      // Allow SEO/GEO/AEO & social preview bots to read public media assets cleanly without throttling
+      if (
+        pathname.startsWith('/api/media') &&
+        (request.method === 'GET' || request.method === 'HEAD') &&
+        isSearchEngineBot(request)
+      ) {
+        return NextResponse.next();
+      }
+
       const verifiedCrawler = await isVerifiedSeoCrawler(clientIp, userAgent);
       const bucket = await consumeTokenBucket({
         tier: verifiedCrawler ? 'SEO_CRAWLER' : 'PUBLIC_API',
@@ -329,10 +338,16 @@ export async function proxy(request) {
     return sudoRes;
   }
 
-  // 4. Public Routes: Token Bucket Protection with Verified SEO Crawler Safeguard
-  const verifiedCrawler = await isVerifiedSeoCrawler(clientIp, userAgent);
+  // 4. Public Routes: Never throttle or add DNS latency to SEO / GEO / AEO crawlers on GET/HEAD pages
+  const isReadMethod = request.method === 'GET' || request.method === 'HEAD';
+  const isSeoGeoAeoBot = isReadMethod && isSearchEngineBot(request);
+
+  if (isSeoGeoAeoBot) {
+    return NextResponse.next();
+  }
+
   const pageBucket = await consumeTokenBucket({
-    tier: verifiedCrawler ? 'SEO_CRAWLER' : 'PUBLIC_PAGE',
+    tier: 'PUBLIC_PAGE',
     ip: clientIp,
     identifier: pathname,
     userAgent,
@@ -350,6 +365,6 @@ export async function proxy(request) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|icons/|splash/|~subhamsarkar\\.dev/|sw\\.js|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|llms).*)',
+    '/((?!_next/static|_next/image|favicon.ico|icons/|splash/|~subhamsarkar\\.dev/|sw\\.js|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|rss\\.xml|llms\\.txt|llms-full\\.txt).*)',
   ],
 };

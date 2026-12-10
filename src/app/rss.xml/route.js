@@ -13,9 +13,13 @@ function escapeXmlAttr(unsafe) {
     .replace(/'/g, "&apos;");
 }
 
+function stripInvalidXmlChars(str) {
+  return String(str).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "");
+}
+
 function cdata(str) {
   if (!str) return "";
-  return `<![CDATA[${String(str).replace(/]]>/g, "]]]]><![CDATA[>")}]]>`;
+  return `<![CDATA[${stripInvalidXmlChars(str).replace(/]]>/g, "]]]]><![CDATA[>")}]]>`;
 }
 
 function formatRfc822Ist(dateInput) {
@@ -82,8 +86,8 @@ export async function GET() {
 
         return `    <item>
       <title>${cdata(post.title)}</title>
-      <link>${postUrl}</link>
-      <guid isPermaLink="true">${postUrl}</guid>
+      <link>${escapeXmlAttr(postUrl)}</link>
+      <guid isPermaLink="true">${escapeXmlAttr(postUrl)}</guid>
       <description>${cdata(description)}</description>
       <dc:creator>${cdata(authorName)}</dc:creator>
       <pubDate>${pubDate}</pubDate>
@@ -114,7 +118,7 @@ ${itemsXml}
       status: 200,
       headers: {
         "Content-Type": "application/xml; charset=utf-8",
-        "Cache-Control": "public, max-age=0, must-revalidate",
+        "Cache-Control": "public, max-age=300, s-maxage=300, stale-while-revalidate=600",
       },
     });
   } catch (error) {

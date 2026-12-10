@@ -40,7 +40,7 @@ async function run() {
     resetTokenBucket,
     isVerifiedSeoCrawler,
   } = await import("@/lib/rateLimit");
-  const { getClientIp, detectContactSpamOrXss } = await import("@/lib/security");
+  const { getClientIp, detectContactSpamOrXss, isSearchEngineBot } = await import("@/lib/security");
   const { resolveSafeRedirectUrl } = await import("@/lib/urlSafety");
   const { parseAssignedServices } = await import("@/data/serviceOptions");
 
@@ -125,6 +125,19 @@ async function run() {
     "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
   );
   assert.equal(spoofed, false, "Spoofed Googlebot UA on unverified IP must be rejected");
+
+  // 2b. SEO / GEO / AEO bot exemption check
+  for (const botUa of [
+    "Googlebot/2.1 (+http://www.google.com/bot.html)",
+    "Feedfetcher-Google; (+http://www.google.com/feedfetcher.html)",
+    "Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
+    "Mozilla/5.0 (compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot)",
+    "Mozilla/5.0 (compatible; GPTBot/1.0; +https://openai.com/gptbot)",
+    "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
+  ]) {
+    const req = { headers: new Headers({ "user-agent": botUa }) };
+    assert.equal(isSearchEngineBot(req), true, `Crawler must be exempted for SEO/GEO/AEO: ${botUa}`);
+  }
 
   // 3. Open redirect protection on /api/push/track
   const originUrl = "https://subhamsarkar.dev/api/push/track";
