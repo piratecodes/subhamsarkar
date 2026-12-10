@@ -15,6 +15,29 @@ function formatShortDate(dateValue) {
   }
 }
 
+export function getSafeImageProps(rawSrc) {
+  if (!rawSrc || typeof rawSrc !== "string") return null;
+  const src = rawSrc.trim();
+  if (!src) return null;
+
+  if (src.startsWith("/") && !src.startsWith("//")) {
+    return { src, unoptimized: false };
+  }
+
+  try {
+    const parsed = new URL(src);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return null;
+    }
+    const isCloudinary =
+      parsed.protocol === "https:" &&
+      parsed.hostname.toLowerCase() === "res.cloudinary.com";
+    return { src, unoptimized: !isCloudinary };
+  } catch {
+    return null;
+  }
+}
+
 export default function InsightsShowcaseSection({
   id = "insights-showcase",
   eyebrow = "PRACTICAL FOUNDER GUIDES",
@@ -71,23 +94,26 @@ export default function InsightsShowcaseSection({
 
         {/* Insights Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {posts.map((post) => {
+          {posts.map((post, idx) => {
             const publishedLabel = formatShortDate(post.createdAt);
+            const postHref = post.slug ? `/insights/${post.slug}` : "/insights";
+            const safeImage = getSafeImageProps(post.coverImage);
             return (
               <article
-                key={post.id || post.slug}
+                key={post.id || post.slug || idx}
                 className="group bg-surface-container-low/75 rounded-2xl overflow-hidden border border-outline/10 shadow-sm hover:shadow-xl hover:border-primary/30 transition-all duration-300 flex flex-col"
               >
                 {/* Full Uncropped 1200x630 Frame */}
                 <Link
-                  href={`/insights/${post.slug}`}
+                  href={postHref}
                   className="relative w-full aspect-1200/630 bg-surface-container-lowest/80 border-b border-outline/10 overflow-hidden shrink-0 block"
                 >
-                  {post.coverImage ? (
+                  {safeImage ? (
                     <Image
-                      src={post.coverImage}
-                      alt={post.coverImageAlt || post.title}
+                      src={safeImage.src}
+                      alt={post.coverImageAlt || post.title || "Insight cover"}
                       fill
+                      unoptimized={safeImage.unoptimized}
                       sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                       className="object-contain transition-transform duration-500 group-hover:scale-[1.02]"
                     />
@@ -113,7 +139,7 @@ export default function InsightsShowcaseSection({
                     </div>
 
                     <h3 className="font-display text-lg font-semibold leading-snug text-on-surface group-hover:text-primary transition-colors line-clamp-2">
-                      <Link href={`/insights/${post.slug}`}>
+                      <Link href={postHref}>
                         {post.title}
                       </Link>
                     </h3>
@@ -127,7 +153,7 @@ export default function InsightsShowcaseSection({
 
                   <div className="pt-3 border-t border-outline/10 flex items-center justify-between">
                     <Link
-                      href={`/insights/${post.slug}`}
+                      href={postHref}
                       className="inline-flex items-center gap-1.5 font-display text-[11px] font-semibold uppercase tracking-[0.1em] text-primary group-hover:gap-2.5 transition-all"
                     >
                       <span>Read Full Guide</span>
