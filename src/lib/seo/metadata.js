@@ -51,6 +51,7 @@ export function resolveImageUrl(url) {
  */
 export function buildMetadata({
   title,
+  socialTitle,
   description,
   canonical,
   image,
@@ -68,6 +69,10 @@ export function buildMetadata({
   const titleString = isAbsolute
     ? title.absolute
     : (typeof title === "string" && title.trim() ? title.trim() : DEFAULT_META.title);
+  const resolvedSocialTitle =
+    typeof socialTitle === "string" && socialTitle.trim()
+      ? socialTitle.trim()
+      : titleString;
   const metaDescription = description || DEFAULT_META.description;
 
   // Resolve canonical URL
@@ -89,7 +94,7 @@ export function buildMetadata({
       url: customImageUrl,
       width: 1200,
       height: 630,
-      alt: imageAlt || metaTitle,
+      alt: imageAlt || resolvedSocialTitle,
       type: customImageUrl.endsWith(".png") ? "image/png" : "image/jpeg",
     });
   } else {
@@ -113,7 +118,7 @@ export function buildMetadata({
 
   // Build OpenGraph Object
   const openGraph = {
-    title: titleString,
+    title: resolvedSocialTitle,
     description: metaDescription,
     url: canonicalUrl,
     siteName: DEFAULT_META.siteName,
@@ -134,7 +139,7 @@ export function buildMetadata({
   // Build Twitter Object
   const twitter = {
     card: "summary_large_image",
-    title: titleString,
+    title: resolvedSocialTitle,
     description: metaDescription,
     images: [images[0].url], // Twitter uses the primary image
   };

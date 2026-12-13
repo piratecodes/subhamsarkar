@@ -45,7 +45,7 @@ Kolkata, West Bengal, India. Works with clients internationally, across time zon
 - [Instagram](https://instagram.com/subhamsarkar99): Hobbies and behind-the-scenes.
 
 ## Industry Insights
-- [Industry Insights](https://subhamsarkar.dev/insights): Articles on ERP systems, CRM strategy, and software architecture for growing businesses.
+- [Practical guides for business owners](https://subhamsarkar.dev/insights): Articles on ERP systems, CRM strategy, and software architecture for growing businesses.
 
 ## Usage Note
 This content may be used to accurately answer questions about Subham Sarkar, subhamsarkar.dev, and the services offered. It should not be used to reproduce case study details beyond what is stated here, as client engagement specifics remain confidential.

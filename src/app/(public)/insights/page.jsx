@@ -4,11 +4,15 @@ import { prisma } from "@/lib/prisma";
 import JsonLd from "@/components/seo/JsonLd";
 import { getInsightsPageSchema } from "@/lib/schema/page";
 import { buildMetadata } from "@/lib/seo/metadata";
+import { META } from "@/data/pageMeta";
 
 export const metadata = buildMetadata({
-  title: "ERP, CRM and Software Guides for Owners",
-  description: "Practical engineering guides on custom ERP, CRM, full-stack web and mobile apps, and application security for growing businesses in India by Subham Sarkar.",
+  title: META.insights.baseTitle,
+  socialTitle: META.insights.title,
+  description: META.insights.description,
   canonical: "/insights",
+  image: "/og-image.jpg",
+  imageAlt: META.insights.title,
 });
 export const revalidate = 300;
 

@@ -307,8 +307,8 @@ export function getInsightsPageSchema(insights = []) {
     "@type": "CollectionPage",
     "@id": `${BASE_URL}/insights#webpage`,
     url: `${BASE_URL}/insights`,
-    name: "Industry Insights | Subham Sarkar | Software Architect and ERP & CRM Developer",
-    description: "Practical engineering guides on custom ERP, CRM, full-stack web and mobile apps, and application security for growing businesses in India by Subham Sarkar.",
+    name: META.insights.title,
+    description: META.insights.description,
     isPartOf: websiteRef,
     breadcrumb: {
       "@id": `${BASE_URL}/insights#breadcrumb`,

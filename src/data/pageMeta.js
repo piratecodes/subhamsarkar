@@ -43,6 +43,12 @@ export const META = {
     description:
       "Contact Subham Sarkar, a software architect in Kolkata, to discuss a custom ERP, CRM, web or mobile app, AI automation or software modernization project.",
   },
+  insights: {
+    baseTitle: "ERP, CRM and Software Guides for Owners",
+    title: "ERP, CRM and Software Guides for Owners | Subham Sarkar",
+    description:
+      "Practical engineering guides on custom ERP, CRM, full-stack web and mobile apps, and application security for growing businesses in India by Subham Sarkar.",
+  },
 };
 
 export const SERVICES = [
