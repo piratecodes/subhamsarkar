@@ -12,7 +12,7 @@ export const PAGE_LASTMOD = {
   "/work": "2026-11-25",
   "/process": "2026-11-25",
   "/contact": "2026-11-25",
-  "/insights": "2026-11-17",
+  "/insights": "2026-12-14",
   "/privacy-policy": "2026-11-01",
   "/terms-and-conditions": "2026-11-01",
 };

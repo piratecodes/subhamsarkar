@@ -9,10 +9,11 @@ export const BASE_URL = "https://subhamsarkar.dev";
 export const PERSON_SAME_AS = [
   "https://github.com/piratecodes",
   "https://x.com/subhamsarkar99",
+  "https://dev.to/subhamsarkar99",
   "https://linkedin.com/in/subhamsarkar99",
-  "https://instagram.com/subhamsarkar99",
   "https://medium.com/@subhamsarkar99",
-  "https://hashnode.com/@subhamsarkar99"
+  "https://hashnode.com/@subhamsarkar99",
+  "https://instagram.com/subhamsarkar99"
 ];
 
 export const AREA_SERVED = [ { "@type": "Country", name: "India" }, "Worldwide" ];

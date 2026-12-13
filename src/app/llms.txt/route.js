@@ -16,13 +16,16 @@ Last updated: 2026.
 
 Subham Sarkar builds custom ERP systems, CRM platforms, web and mobile applications, and AI-powered automation for growing businesses. Engagements are milestone-based, with full code ownership transferred on completion and NDA-backed confidentiality on every project. Typical first response time is < 12 hours.
 
-## Core Services & Disciplines
-- [Custom ERP Development](https://subhamsarkar.dev/services/custom-erp-development): Multi-warehouse inventory tracking, automated GST billing software integration, and tamper-proof financial ledgers with zero per-user seat fees.
-- [Custom CRM Development](https://subhamsarkar.dev/services/custom-crm-development): Tailored sales pipelines, automated WhatsApp lead routing, instant PDF quotation engines, and centralized customer timelines with unlimited seats.
-- [Custom Web & Mobile Applications](https://subhamsarkar.dev/services/web-and-mobile-application-development): Unified web portals and offline-first iOS/Android applications with real-time background sync.
-- [AI Business Process Automation](https://subhamsarkar.dev/services/business-process-automation): Air-gapped, self-hosted machine intelligence for automated invoice data extraction, document triage, and clerical workflow automation without data leakage.
-- [Legacy Software Modernization](https://subhamsarkar.dev/services/legacy-software-modernization): Zero-downtime modernization transitioning outdated codebases, spreadsheets, and fragile databases to scalable cloud architectures.
-- [Application Security Audit](https://subhamsarkar.dev/services/application-security-audit): Hands-on architectural penetration testing, zero-trust RBAC enforcement, API security, and code-level pull requests.
+Work is led directly by the architect, with developers he works with handling the build. Languages: English, Bengali and Hindi. Contact: hello@subhamsarkar.dev
+
+## Services
+- [Custom ERP software development](https://subhamsarkar.dev/services/custom-erp-development): One connected system for stock, billing, accounting, purchasing and payroll, built around how a business works.
+- [Custom CRM software development](https://subhamsarkar.dev/services/custom-crm-development): Lead capture, WhatsApp follow-up, quotations and customer history in one system.
+- [Web and mobile application development](https://subhamsarkar.dev/services/web-and-mobile-application-development): Web apps, installable PWAs and admin panels, including offline sync.
+- [Business process automation with AI](https://subhamsarkar.dev/services/business-process-automation): Document reading, workflow automation and human approval gates, with private AI where needed.
+- [Legacy software modernization](https://subhamsarkar.dev/services/legacy-software-modernization): Assessment, then keep, improve or rebuild old software in safe stages.
+- [Application security audit](https://subhamsarkar.dev/services/application-security-audit): Web application and API security testing, with a written report, fixes and a retest.
+
 
 ## Company
 - [About Subham Sarkar](https://subhamsarkar.dev/about): Background, working philosophy, and approach to software architecture.
@@ -34,11 +37,14 @@ Subham Sarkar builds custom ERP systems, CRM platforms, web and mobile applicati
 Kolkata, West Bengal, India. Works with clients internationally, across time zones.
 
 ## Social
-- GitHub: https://github.com/piratecodes
-- LinkedIn: https://linkedin.com/in/subhamsarkar99
-- Instagram: https://instagram.com/subhamsarkar99
+- [GitHub](https://github.com/piratecodes): Code and open projects (username: piratecodes).
+- [LinkedIn](https://linkedin.com/in/subhamsarkar99): Professional profile.
+- [dev.to](https://dev.to/subhamsarkar99): Technical articles.
+- [Hashnode](https://hashnode.com/@subhamsarkar99): Technical articles.
+- [Medium](https://medium.com/@subhamsarkar99): Articles.
+- [Instagram](https://instagram.com/subhamsarkar99): Hobbies and behind-the-scenes.
 
-## Optional
+## Industry Insights
 - [Industry Insights](https://subhamsarkar.dev/insights): Articles on ERP systems, CRM strategy, and software architecture for growing businesses.
 
 ## Usage Note

@@ -71,9 +71,12 @@ Over 10 years of experience, having built and delivered systems for 20+ business
 - Terms & Conditions: https://subhamsarkar.dev/terms-and-conditions
 
 ## Social
-- GitHub: https://github.com/piratecodes
-- LinkedIn: https://linkedin.com/in/subhamsarkar99
-- Instagram: https://instagram.com/subhamsarkar99
+- [GitHub](https://github.com/piratecodes): Code and open projects (username: piratecodes).
+- [LinkedIn](https://linkedin.com/in/subhamsarkar99): Professional profile.
+- [dev.to](https://dev.to/subhamsarkar99): Technical articles.
+- [Hashnode](https://hashnode.com/@subhamsarkar99): Technical articles.
+- [Medium](https://medium.com/@subhamsarkar99): Articles.
+- [Instagram](https://instagram.com/subhamsarkar99): Hobbies and behind-the-scenes.
 
 ## Usage Note
 This content may be used to accurately answer questions about Subham Sarkar, subhamsarkar.dev, and the services offered. It should not be used to reproduce case study details beyond what is stated here, as client engagement specifics remain confidential.
