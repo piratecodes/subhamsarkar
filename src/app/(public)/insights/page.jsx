@@ -62,7 +62,7 @@ export default async function InsightsPage() {
           </h1>
 
           <p className="font-sans text-base md:text-lg leading-relaxed text-secondary max-w-xl font-medium animate-[fade-in-right_0.9s_ease-out]">
-            Thoughts, blueprints, and technical deep dives into software architecture, robust custom ERPs, and resilient business systems.
+            Practical guides on custom ERP, CRM, web and mobile apps, AI automation and application security, written for business owners who have a decision to make.
           </p>
         </div>
 
