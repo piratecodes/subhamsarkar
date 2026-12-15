@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { updateSiteSettings } from "@/actions/settings";
 import { Save, RefreshCw, Mail, Phone, MapPin } from "lucide-react";
-import { FaLinkedinIn, FaGithub, FaXTwitter, FaInstagram } from "react-icons/fa6";
+import { FaLinkedinIn, FaGithub, FaXTwitter, FaInstagram, FaMedium, FaDev } from "react-icons/fa6";
 import toast from "react-hot-toast";
 
 export default function SettingsForm({ settings }) {
@@ -126,6 +126,30 @@ export default function SettingsForm({ settings }) {
               defaultValue={settings?.instagram || ""}
               className="w-full bg-surface-container border border-outline/20 text-on-surface text-sm rounded-lg px-4 py-3 focus:outline-none focus:border-primary transition-colors"
               placeholder="https://instagram.com/..."
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="font-display text-[11px] font-bold uppercase tracking-widest text-on-surface flex items-center gap-2">
+              <FaMedium className="w-3.5 h-3.5" /> Medium URL
+            </label>
+            <input 
+              name="medium"
+              defaultValue={settings?.medium || ""}
+              className="w-full bg-surface-container border border-outline/20 text-on-surface text-sm rounded-lg px-4 py-3 focus:outline-none focus:border-primary transition-colors"
+              placeholder="https://medium.com/@..."
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="font-display text-[11px] font-bold uppercase tracking-widest text-on-surface flex items-center gap-2">
+              <FaDev className="w-3.5 h-3.5" /> Dev.to URL
+            </label>
+            <input 
+              name="devto"
+              defaultValue={settings?.devto || ""}
+              className="w-full bg-surface-container border border-outline/20 text-on-surface text-sm rounded-lg px-4 py-3 focus:outline-none focus:border-primary transition-colors"
+              placeholder="https://dev.to/..."
             />
           </div>
         </div>

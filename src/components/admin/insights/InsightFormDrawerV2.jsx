@@ -112,8 +112,15 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
     seoJsonLdSchema: ''
   };
 
+  const currentSessionId = !isOpen
+    ? null
+    : insight
+      ? `edit:${insight.id || insight.slug || 'existing'}:${insight.updatedAt || ''}`
+      : 'create';
+
   const [formData, setFormData] = useState(defaultFormData);
   const [touchedFields, setTouchedFields] = useState({
+    sessionId: null,
     seoMetaTitle: false,
     seoMetaDescription: false,
     seoJsonLdSchema: false,
@@ -158,10 +165,13 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
         seoIsNoIndex: insight.seoIsNoIndex || false,
         seoJsonLdSchema: insight.seoJsonLdSchema || ''
       });
+      // In Edit mode, keep all SEO/slug fields in Manual (preserved) state on load
+      // so legacy/null or custom DB values are never silently overwritten by automation.
       setTouchedFields({
-        seoMetaTitle: !!insight.seoMetaTitle,
-        seoMetaDescription: !!insight.seoMetaDescription,
-        seoJsonLdSchema: !!insight.seoJsonLdSchema,
+        sessionId: currentSessionId,
+        seoMetaTitle: true,
+        seoMetaDescription: true,
+        seoJsonLdSchema: true,
         slug: true
       });
       setEditorContent(insight.content || '');
@@ -169,6 +179,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
     } else if (isOpen) {
       setFormData(defaultFormData);
       setTouchedFields({
+        sessionId: currentSessionId,
         seoMetaTitle: false,
         seoMetaDescription: false,
         seoJsonLdSchema: false,
@@ -176,11 +187,21 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
       });
       setEditorContent('');
       setActiveTab('basic');
+    } else {
+      setTouchedFields(prev => (
+        prev.sessionId !== null
+          ? { sessionId: null, seoMetaTitle: false, seoMetaDescription: false, seoJsonLdSchema: false, slug: false }
+          : prev
+      ));
     }
-  }, [insight, isOpen]);
+  }, [insight, isOpen, currentSessionId]);
 
-  // Automated SEO Engine
+  // Automated SEO Engine (Create mode auto-sync, or Edit mode only when user resets a field to Auto)
   useEffect(() => {
+    if (!isOpen || touchedFields.sessionId !== currentSessionId) {
+      return;
+    }
+
     setFormData(prev => {
       let updated = { ...prev };
       let changed = false;
@@ -194,9 +215,11 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
       // 2. Meta Description
       if (!touchedFields.seoMetaDescription) {
         const strippedText = prev.content.replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
-        const excerpt = strippedText.length > 180 ? strippedText.substring(0, 180) + '...' : strippedText;
-        if (excerpt && excerpt !== prev.seoMetaDescription) {
-          updated.seoMetaDescription = excerpt;
+        const autoDesc = strippedText
+          ? (strippedText.length > 180 ? strippedText.substring(0, 180) + '...' : strippedText)
+          : (prev.excerpt || '').trim();
+        if (autoDesc && autoDesc !== prev.seoMetaDescription) {
+          updated.seoMetaDescription = autoDesc;
           changed = true;
         }
       }
@@ -219,7 +242,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
         const schemaObj = buildInsightAutoGraph({
           title: prev.title,
           headline: currentMetaTitle || prev.title,
-          description: currentMetaDesc || "",
+          description: currentMetaDesc || prev.excerpt || "",
           slug: prev.slug || "",
           canonicalUrl: prev.seoCanonicalUrl || "",
           imageUrl,
@@ -239,7 +262,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
 
       return changed ? updated : prev;
     });
-  }, [formData.title, formData.content, formData.coverImage, formData.slug, formData.category, formData.customAuthor, formData.seoCanonicalUrl, formData.seoMetaTitle, formData.seoMetaDescription, formData.seoMetaKeywords, touchedFields, insight]);
+  }, [isOpen, currentSessionId, formData.title, formData.excerpt, formData.content, formData.coverImage, formData.slug, formData.category, formData.customAuthor, formData.seoCanonicalUrl, formData.seoMetaTitle, formData.seoMetaDescription, formData.seoMetaKeywords, touchedFields, insight]);
 
     const joditConfig = useMemo(() => ({
     readonly: false,
@@ -515,10 +538,14 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
                         <motion.div variants={itemVariants} className="group">
                           <label className="block text-sm font-bold text-on-surface mb-2 group-focus-within:text-primary transition-colors">Title *</label>
                           <input type="text" value={formData.title} onChange={e => {
-                            setFormData({...formData, title: e.target.value});
-                            if(!touchedFields.slug) {
-                              setFormData(prev => ({...prev, slug: e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '')}));
-                            }
+                            const nextTitle = e.target.value;
+                            setFormData(prev => ({
+                              ...prev,
+                              title: nextTitle,
+                              ...(!touchedFields.slug
+                                ? { slug: nextTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '') }
+                                : {})
+                            }));
                           }} className="w-full p-4 bg-surface-container hover:bg-surface-container-high border border-outline/20 rounded-xl focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-lg font-bold shadow-sm hover:shadow-md" placeholder="Give it a catchy title" />
                         </motion.div>
 
@@ -769,7 +796,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
                               value={editorContent}
                               config={joditConfig}
                               onBlur={newContent => {
-                                setFormData({...formData, content: newContent});
+                                setFormData(prev => ({...prev, content: newContent}));
                                 setEditorContent(newContent);
                               }}
                               onChange={() => {}} 
@@ -829,12 +856,12 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
                               )}
                               {touchedFields.seoMetaTitle && (
                                 <button onClick={() => setTouchedFields(prev => ({...prev, seoMetaTitle: false}))} className="text-[10px] flex items-center gap-1 font-bold text-primary uppercase tracking-widest hover:text-primary/80 transition-colors">
-                                  <RotateCcw className="w-3 h-3" /> Reset
+                                  <RotateCcw className="w-3 h-3" /> {formData.seoMetaTitle ? 'Reset' : 'Auto-Fill'}
                                 </button>
                               )}
                             </div>
                           </div>
-                          <input type="text" value={formData.seoMetaTitle} onChange={e => { setFormData({...formData, seoMetaTitle: e.target.value}); if (!touchedFields.seoMetaTitle) setTouchedFields(prev => ({...prev, seoMetaTitle: true})); }} className="w-full p-4 bg-surface-container hover:bg-surface-container-high border border-outline/20 rounded-xl focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm shadow-sm hover:shadow-md" placeholder="Defaults to Insight Title" />
+                          <input type="text" value={formData.seoMetaTitle} onChange={e => { const val = e.target.value; setFormData(prev => ({...prev, seoMetaTitle: val})); if (!touchedFields.seoMetaTitle) setTouchedFields(prev => ({...prev, seoMetaTitle: true})); }} className="w-full p-4 bg-surface-container hover:bg-surface-container-high border border-outline/20 rounded-xl focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm shadow-sm hover:shadow-md" placeholder="Defaults to Insight Title" />
                         </motion.div>
                         
                         <motion.div variants={itemVariants} className="group">
@@ -852,22 +879,22 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
                               )}
                               {touchedFields.seoMetaDescription && (
                                 <button onClick={() => setTouchedFields(prev => ({...prev, seoMetaDescription: false}))} className="text-[10px] flex items-center gap-1 font-bold text-primary uppercase tracking-widest hover:text-primary/80 transition-colors">
-                                  <RotateCcw className="w-3 h-3" /> Reset
+                                  <RotateCcw className="w-3 h-3" /> {formData.seoMetaDescription ? 'Reset' : 'Auto-Fill'}
                                 </button>
                               )}
                             </div>
                           </div>
-                          <textarea value={formData.seoMetaDescription} onChange={e => { setFormData({...formData, seoMetaDescription: e.target.value}); if (!touchedFields.seoMetaDescription) setTouchedFields(prev => ({...prev, seoMetaDescription: true})); }} className="w-full p-4 bg-surface-container hover:bg-surface-container-high border border-outline/20 rounded-xl focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm h-28 resize-none shadow-sm hover:shadow-md" placeholder="Defaults to Excerpt" />
+                          <textarea value={formData.seoMetaDescription} onChange={e => { const val = e.target.value; setFormData(prev => ({...prev, seoMetaDescription: val})); if (!touchedFields.seoMetaDescription) setTouchedFields(prev => ({...prev, seoMetaDescription: true})); }} className="w-full p-4 bg-surface-container hover:bg-surface-container-high border border-outline/20 rounded-xl focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm h-28 resize-none shadow-sm hover:shadow-md" placeholder="Defaults to Excerpt" />
                         </motion.div>
                         
                         <motion.div variants={itemVariants} className="group">
                           <label className="block text-sm font-bold text-on-surface mb-1">Target Keywords</label>
-                          <input type="text" value={formData.seoMetaKeywords} onChange={e => setFormData({...formData, seoMetaKeywords: e.target.value})} className="w-full p-4 bg-surface-container hover:bg-surface-container-high border border-outline/20 rounded-xl focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm shadow-sm hover:shadow-md" placeholder="react, AI, engineering..." />
+                          <input type="text" value={formData.seoMetaKeywords} onChange={e => { const val = e.target.value; setFormData(prev => ({...prev, seoMetaKeywords: val})); }} className="w-full p-4 bg-surface-container hover:bg-surface-container-high border border-outline/20 rounded-xl focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm shadow-sm hover:shadow-md" placeholder="react, AI, engineering..." />
                         </motion.div>
 
                         <motion.div variants={itemVariants} className="group">
                           <label className="block text-sm font-bold text-on-surface mb-1">Canonical URL</label>
-                          <input type="text" value={formData.seoCanonicalUrl} onChange={e => setFormData({...formData, seoCanonicalUrl: e.target.value})} className="w-full p-4 bg-surface-container hover:bg-surface-container-high border border-outline/20 rounded-xl focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm text-secondary font-mono shadow-sm hover:shadow-md" placeholder={`https://subhamsarkar.dev/insights/${formData.slug || 'slug'}`} />
+                          <input type="text" value={formData.seoCanonicalUrl} onChange={e => { const val = e.target.value; setFormData(prev => ({...prev, seoCanonicalUrl: val})); }} className="w-full p-4 bg-surface-container hover:bg-surface-container-high border border-outline/20 rounded-xl focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm text-secondary font-mono shadow-sm hover:shadow-md" placeholder={`https://subhamsarkar.dev/insights/${formData.slug || 'slug'}`} />
                           <p className="text-[10px] font-bold uppercase tracking-widest text-secondary mt-2">Leave empty to use the default URL.</p>
                         </motion.div>
 
@@ -886,12 +913,12 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
                               )}
                               {touchedFields.seoJsonLdSchema && (
                                 <button onClick={() => setTouchedFields(prev => ({...prev, seoJsonLdSchema: false}))} className="text-[10px] flex items-center gap-1 font-bold text-primary uppercase tracking-widest hover:text-primary/80 transition-colors">
-                                  <RotateCcw className="w-3 h-3" /> Reset
+                                  <RotateCcw className="w-3 h-3" /> {formData.seoJsonLdSchema ? 'Reset' : 'Auto-Fill'}
                                 </button>
                               )}
                             </div>
                           </div>
-                          <textarea value={formData.seoJsonLdSchema} onChange={e => { setFormData({...formData, seoJsonLdSchema: e.target.value}); if (!touchedFields.seoJsonLdSchema) setTouchedFields(prev => ({...prev, seoJsonLdSchema: true})); }} className="w-full p-3 border border-outline/20 rounded-xl font-mono text-[11px] h-48 bg-[#0d1117] text-[#7ee787] focus:border-primary focus:outline-none leading-relaxed" placeholder='{ "@context": "https://schema.org"... }' />
+                          <textarea value={formData.seoJsonLdSchema} onChange={e => { const val = e.target.value; setFormData(prev => ({...prev, seoJsonLdSchema: val})); if (!touchedFields.seoJsonLdSchema) setTouchedFields(prev => ({...prev, seoJsonLdSchema: true})); }} className="w-full p-3 border border-outline/20 rounded-xl font-mono text-[11px] h-48 bg-[#0d1117] text-[#7ee787] focus:border-primary focus:outline-none leading-relaxed" placeholder='{ "@context": "https://schema.org"... }' />
                           <p className="text-[10px] font-bold uppercase tracking-widest text-secondary mt-2">FAQs from the Content tab are automatically merged into @graph on the server unless you add an FAQPage node manually.</p>
                         </motion.div>
 

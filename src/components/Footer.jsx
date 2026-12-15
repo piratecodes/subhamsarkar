@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowUpRight, Mail, MapPin, TerminalSquare } from "lucide-react";
-import { FaGithub, FaLinkedin, FaXTwitter, FaInstagram } from "react-icons/fa6";
+import { FaGithub, FaLinkedin, FaXTwitter, FaInstagram, FaMedium, FaDev } from "react-icons/fa6";
 import logo from "@/assets/navlogo.png";
 
 export default function Footer({ settings }) {
@@ -220,27 +220,28 @@ export default function Footer({ settings }) {
             <span>© <span suppressHydrationWarning>{new Date().getFullYear()}</span> SUBHAM SARKAR. ALL RIGHTS RESERVED.</span>
             
             {/* Social Links */}
-            <div className="flex items-center gap-3.5">
-              {settings?.linkedin && (
-                <a href={settings.linkedin} target="_blank" rel="noopener noreferrer" className="hover:text-primary hover:-translate-y-1 transition-all duration-300" aria-label="LinkedIn">
-                  <FaLinkedin className="text-[14px]" />
-                </a>
-              )}
-              {settings?.github && (
-                <a href={settings.github} target="_blank" rel="noopener noreferrer" className="hover:text-primary hover:-translate-y-1 transition-all duration-300" aria-label="GitHub">
-                  <FaGithub className="text-[14px]" />
-                </a>
-              )}
-              {settings?.twitter && (
-                <a href={settings.twitter} target="_blank" rel="noopener noreferrer" className="hover:text-primary hover:-translate-y-1 transition-all duration-300" aria-label="Twitter">
-                  <FaXTwitter className="text-[14px]" />
-                </a>
-              )}
-              {settings?.instagram && (
-                <a href={settings.instagram} target="_blank" rel="noopener noreferrer" className="hover:text-primary hover:-translate-y-1 transition-all duration-300" aria-label="Instagram">
-                  <FaInstagram className="text-[14px]" />
-                </a>
-              )}
+            <div className="flex flex-wrap items-center justify-center gap-3.5">
+              {[
+                { key: "linkedin", href: settings?.linkedin, label: "LinkedIn", Icon: FaLinkedin },
+                { key: "github", href: settings?.github, label: "GitHub", Icon: FaGithub },
+                { key: "twitter", href: settings?.twitter, label: "Twitter", Icon: FaXTwitter },
+                { key: "instagram", href: settings?.instagram, label: "Instagram", Icon: FaInstagram },
+                { key: "medium", href: settings?.medium, label: "Medium", Icon: FaMedium },
+                { key: "devto", href: settings?.devto, label: "Dev.to", Icon: FaDev },
+              ]
+                .filter((item) => Boolean(item.href))
+                .map(({ key, href, label, Icon }) => (
+                  <a
+                    key={key}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-primary hover:-translate-y-1 transition-all duration-300"
+                    aria-label={label}
+                  >
+                    <Icon className="text-[14px]" />
+                  </a>
+                ))}
             </div>
           </div>
           

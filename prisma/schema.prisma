@@ -112,6 +112,8 @@ model SiteSettings {
   linkedin  String?
   github    String?
   twitter   String?
+  medium    String?
+  devto     String?
   updatedAt DateTime @updatedAt
 }
 

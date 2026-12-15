@@ -13,28 +13,47 @@ export const PERSON_SAME_AS = [
   "https://linkedin.com/in/subhamsarkar99",
   "https://medium.com/@subhamsarkar99",
   "https://hashnode.com/@subhamsarkar99",
-  "https://instagram.com/subhamsarkar99"
+  "https://www.threads.com/@subhamsarkar99",
+  "https://instagram.com/subhamsarkar99",
+  "https://facebook.com/subhamsarkar1999"
 ];
 
 export const AREA_SERVED = [ { "@type": "Country", name: "India" }, "Worldwide" ];
 
+function addUniqueSameAsUrl(set, rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return;
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    set.add(trimmed);
+  }
+}
+
 export function getPersonSchema(settings) {
-  const sameAs = [...PERSON_SAME_AS];
+  const sameAsSet = new Set(PERSON_SAME_AS);
+
+  addUniqueSameAsUrl(sameAsSet, settings?.github);
+  addUniqueSameAsUrl(sameAsSet, settings?.linkedin);
+  addUniqueSameAsUrl(sameAsSet, settings?.instagram);
+  addUniqueSameAsUrl(sameAsSet, settings?.medium);
+  addUniqueSameAsUrl(sameAsSet, settings?.devto);
 
   const xCandidate = settings?.twitter || settings?.x;
   if (xCandidate && typeof xCandidate === "string" && xCandidate.trim()) {
     const trimmed = xCandidate.trim();
     if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-      sameAs.push(trimmed);
+      sameAsSet.add(trimmed);
     } else if (trimmed.startsWith("x.com/") || trimmed.startsWith("twitter.com/")) {
-      sameAs.push(`https://${trimmed}`);
+      sameAsSet.add(`https://${trimmed}`);
     } else {
       const handle = trimmed.replace(/^@/, "");
       if (handle) {
-        sameAs.push(`https://x.com/${handle}`);
+        sameAsSet.add(`https://x.com/${handle}`);
       }
     }
   }
+
+  const sameAs = [...sameAsSet];
 
   return {
     "@type": "Person",

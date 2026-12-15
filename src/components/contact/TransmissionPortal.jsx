@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from "@headlessui/react";
 import { ArrowRight, ArrowUpRight, Briefcase, Calendar, CalendarCheck, Check, CheckCheck, CircleCheckBig, ChevronDown, Copy, Hash, Lock, Mail, RefreshCw, Shield, Terminal } from "lucide-react";
-import { FaGithub, FaLinkedin, FaXTwitter, FaInstagram } from "react-icons/fa6";
+import { FaGithub, FaLinkedin, FaXTwitter, FaInstagram, FaMedium, FaDev } from "react-icons/fa6";
 import PhoneInput, { getCountryCallingCode } from 'react-phone-number-input';
 import 'react-phone-number-input/style.css';
 import Confetti from 'react-confetti';
@@ -74,11 +74,12 @@ export default function TransmissionPortal({ settings }) {
   const getUsername = (url, prefix = '') => {
     if (!url) return '';
     try {
-      let path = new URL(url).pathname.replace(/\/$/, '');
+      const path = new URL(url).pathname.replace(/\/$/, '');
       if (prefix === '@') {
-        return '@' + path.split('/').pop();
+        const handle = path.split('/').filter(Boolean).pop() || '';
+        return handle ? (handle.startsWith('@') ? handle : `@${handle}`) : 'VIEW PROFILE';
       }
-      return path;
+      return path || 'VIEW PROFILE';
     } catch (e) {
       return 'VIEW PROFILE';
     }
@@ -544,62 +545,36 @@ export default function TransmissionPortal({ settings }) {
               <span className="font-display text-[12px] leading-4 tracking-[0.04em] font-medium text-secondary">PUBLIC LEDGER</span>
             </div>
             <div className="grid grid-cols-2 gap-3 font-display text-[11px] leading-4 tracking-[0.12em] font-semibold">
-              {/* GitHub Link */}
-              {settings?.github && (
-                <a href={settings.github} target="_blank" rel="noopener noreferrer" className="relative overflow-hidden p-3.5 bg-surface-container/40 hover:bg-transparent rounded-xl flex flex-col justify-between border border-surface-container-highest/30 hover:border-primary/40 transition-all duration-500 group hover:-translate-y-0.5">
-                  <div className="absolute inset-0 bg-gradient-to-br from-primary/15 via-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
-                  <div className="relative z-10 flex items-center justify-between text-secondary group-hover:text-primary mb-4">
-                    <FaGithub className="text-[20px] group-hover:scale-110 transition-transform duration-500" />
-                    <ArrowUpRight className="text-[14px] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-500" />
-                  </div>
-                  <div className="relative z-10 flex flex-col space-y-0.5">
-                    <span className="text-on-surface font-bold uppercase tracking-wider group-hover:text-primary transition-colors duration-500">GITHUB</span>
-                    <span className="font-display text-[12px] leading-4 tracking-[0.04em] font-medium text-secondary group-hover:text-primary/80 transition-colors duration-500">{getUsername(settings.github)}</span>
-                  </div>
-                </a>
-              )}
-              {/* LinkedIn Link */}
-              {settings?.linkedin && (
-                <a href={settings.linkedin} target="_blank" rel="noopener noreferrer" className="relative overflow-hidden p-3.5 bg-surface-container/40 hover:bg-transparent rounded-xl flex flex-col justify-between border border-surface-container-highest/30 hover:border-primary/40 transition-all duration-500 group hover:-translate-y-0.5">
-                  <div className="absolute inset-0 bg-gradient-to-br from-primary/15 via-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
-                  <div className="relative z-10 flex items-center justify-between text-secondary group-hover:text-primary mb-4">
-                    <FaLinkedin className="text-[20px] group-hover:scale-110 transition-transform duration-500" />
-                    <ArrowUpRight className="text-[14px] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-500" />
-                  </div>
-                  <div className="relative z-10 flex flex-col space-y-0.5">
-                    <span className="text-on-surface font-bold uppercase tracking-wider group-hover:text-primary transition-colors duration-500">LINKEDIN</span>
-                    <span className="font-display text-[12px] leading-4 tracking-[0.04em] font-medium text-secondary group-hover:text-primary/80 transition-colors duration-500">{getUsername(settings.linkedin)}</span>
-                  </div>
-                </a>
-              )}
-              {/* X/Twitter Link */}
-              {settings?.twitter && (
-                <a href={settings.twitter} target="_blank" rel="noopener noreferrer" className="relative overflow-hidden p-3.5 bg-surface-container/40 hover:bg-transparent rounded-xl flex flex-col justify-between border border-surface-container-highest/30 hover:border-primary/40 transition-all duration-500 group hover:-translate-y-0.5">
-                  <div className="absolute inset-0 bg-gradient-to-br from-primary/15 via-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
-                  <div className="relative z-10 flex items-center justify-between text-secondary group-hover:text-primary mb-4">
-                    <FaXTwitter className="text-[20px] group-hover:scale-110 transition-transform duration-500" />
-                    <ArrowUpRight className="text-[14px] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-500" />
-                  </div>
-                  <div className="relative z-10 flex flex-col space-y-0.5">
-                    <span className="text-on-surface font-bold uppercase tracking-wider group-hover:text-primary transition-colors duration-500">X / TWITTER</span>
-                    <span className="font-display text-[12px] leading-4 tracking-[0.04em] font-medium text-secondary group-hover:text-primary/80 transition-colors duration-500">{getUsername(settings.twitter, '@')}</span>
-                  </div>
-                </a>
-              )}
-              {/* Instagram Link */}
-              {settings?.instagram && (
-                <a href={settings.instagram} target="_blank" rel="noopener noreferrer" className="relative overflow-hidden p-3.5 bg-surface-container/40 hover:bg-transparent rounded-xl flex flex-col justify-between border border-surface-container-highest/30 hover:border-primary/40 transition-all duration-500 group hover:-translate-y-0.5">
-                  <div className="absolute inset-0 bg-gradient-to-br from-primary/15 via-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
-                  <div className="relative z-10 flex items-center justify-between text-secondary group-hover:text-primary mb-4">
-                    <FaInstagram className="text-[20px] group-hover:scale-110 transition-transform duration-500" />
-                    <ArrowUpRight className="text-[14px] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-500" />
-                  </div>
-                  <div className="relative z-10 flex flex-col space-y-0.5">
-                    <span className="text-on-surface font-bold uppercase tracking-wider group-hover:text-primary transition-colors duration-500">INSTAGRAM</span>
-                    <span className="font-display text-[12px] leading-4 tracking-[0.04em] font-medium text-secondary group-hover:text-primary/80 transition-colors duration-500">{getUsername(settings.instagram)}</span>
-                  </div>
-                </a>
-              )}
+              {[
+                { key: 'github', href: settings?.github, label: 'GITHUB', prefix: '', Icon: FaGithub },
+                { key: 'linkedin', href: settings?.linkedin, label: 'LINKEDIN', prefix: '', Icon: FaLinkedin },
+                { key: 'twitter', href: settings?.twitter, label: 'X / TWITTER', prefix: '@', Icon: FaXTwitter },
+                { key: 'instagram', href: settings?.instagram, label: 'INSTAGRAM', prefix: '', Icon: FaInstagram },
+                { key: 'medium', href: settings?.medium, label: 'MEDIUM', prefix: '@', Icon: FaMedium },
+                { key: 'devto', href: settings?.devto, label: 'DEV.TO', prefix: '', Icon: FaDev },
+              ]
+                .filter((item) => Boolean(item.href))
+                .map(({ key, href, label, prefix, Icon }) => (
+                  <a
+                    key={key}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="relative min-w-0 overflow-hidden p-3.5 bg-surface-container/40 hover:bg-transparent rounded-xl flex flex-col justify-between border border-surface-container-highest/30 hover:border-primary/40 transition-all duration-500 group hover:-translate-y-0.5"
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-br from-primary/15 via-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
+                    <div className="relative z-10 flex items-center justify-between text-secondary group-hover:text-primary mb-4">
+                      <Icon className="text-[20px] group-hover:scale-110 transition-transform duration-500" />
+                      <ArrowUpRight className="text-[14px] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-500" />
+                    </div>
+                    <div className="relative z-10 flex flex-col space-y-0.5 min-w-0">
+                      <span className="text-on-surface font-bold uppercase tracking-wider group-hover:text-primary transition-colors duration-500">{label}</span>
+                      <span className="truncate font-display text-[12px] leading-4 tracking-[0.04em] font-medium text-secondary group-hover:text-primary/80 transition-colors duration-500">
+                        {getUsername(href, prefix)}
+                      </span>
+                    </div>
+                  </a>
+                ))}
             </div>
           </div>
 

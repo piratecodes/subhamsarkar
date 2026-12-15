@@ -39,6 +39,8 @@ export async function updateSiteSettings(formData) {
       linkedin: formData.get("linkedin") || null,
       github: formData.get("github") || null,
       twitter: formData.get("twitter") || null,
+      medium: formData.get("medium") || null,
+      devto: formData.get("devto") || null,
     };
 
     await prisma.siteSettings.upsert({
@@ -50,6 +52,9 @@ export async function updateSiteSettings(formData) {
     updateTag("site-settings");
     revalidatePath("/sudo/settings");
     revalidatePath("/", "layout");
+    revalidatePath("/about");
+    revalidatePath("/contact");
+    revalidatePath("/insights");
     revalidatePath("/privacy-policy");
     revalidatePath("/terms-and-conditions");
 

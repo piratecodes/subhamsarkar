@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { FaLinkedin, FaGithub, FaInstagram, FaXTwitter } from "react-icons/fa6";
+import { FaLinkedin, FaGithub, FaInstagram, FaXTwitter, FaMedium, FaDev } from "react-icons/fa6";
 import { Sparkles } from "lucide-react";
 import logo from "@/assets/navlogo.png";
 
@@ -8,11 +8,21 @@ export default function QuickFacts({ settings }) {
   const linkClass =
     "font-medium text-primary hover:text-on-surface underline underline-offset-4 decoration-primary/40 hover:decoration-primary transition-colors duration-200";
 
-  // Dynamic social links with fallbacks
+  // Dynamic social links with fallbacks for core profiles
   const linkedinUrl = settings?.linkedin || "https://linkedin.com/in/subhamsarkar99";
   const githubUrl = settings?.github || "https://github.com/piratecodes";
   const instagramUrl = settings?.instagram || "https://instagram.com/subhamsarkar99";
   const twitterUrl = settings?.twitter || settings?.x;
+  const mediumUrl = settings?.medium;
+  const devtoUrl = settings?.devto;
+  const socialProfiles = [
+    { key: "linkedin", href: linkedinUrl, label: "LinkedIn", ariaLabel: "LinkedIn Profile", Icon: FaLinkedin },
+    { key: "github", href: githubUrl, label: "GitHub", ariaLabel: "GitHub Profile", Icon: FaGithub },
+    { key: "instagram", href: instagramUrl, label: "Instagram", ariaLabel: "Instagram Profile", Icon: FaInstagram },
+    { key: "twitter", href: twitterUrl, label: "X", ariaLabel: "X Twitter Profile", Icon: FaXTwitter },
+    { key: "medium", href: mediumUrl, label: "Medium", ariaLabel: "Medium Profile", Icon: FaMedium },
+    { key: "devto", href: devtoUrl, label: "Dev.to", ariaLabel: "Dev.to Profile", Icon: FaDev },
+  ].filter((item) => Boolean(item.href));
 
   const facts = [
     {
@@ -136,57 +146,19 @@ export default function QuickFacts({ settings }) {
                     ELSEWHERE:
                   </span>
 
-                  {linkedinUrl && (
+                  {socialProfiles.map(({ key, href, label, ariaLabel, Icon }) => (
                     <a
-                      href={linkedinUrl}
+                      key={key}
+                      href={href}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={`inline-flex items-center gap-1.5 ${linkClass}`}
-                      aria-label="LinkedIn Profile"
+                      aria-label={ariaLabel}
                     >
-                      <FaLinkedin className="w-3.5 h-3.5 shrink-0" />
-                      <span>LinkedIn</span>
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{label}</span>
                     </a>
-                  )}
-
-                  {githubUrl && (
-                    <a
-                      href={githubUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`inline-flex items-center gap-1.5 ${linkClass}`}
-                      aria-label="GitHub Profile"
-                    >
-                      <FaGithub className="w-3.5 h-3.5 shrink-0" />
-                      <span>GitHub</span>
-                    </a>
-                  )}
-
-                  {instagramUrl && (
-                    <a
-                      href={instagramUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`inline-flex items-center gap-1.5 ${linkClass}`}
-                      aria-label="Instagram Profile"
-                    >
-                      <FaInstagram className="w-3.5 h-3.5 shrink-0" />
-                      <span>Instagram</span>
-                    </a>
-                  )}
-
-                  {twitterUrl && (
-                    <a
-                      href={twitterUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`inline-flex items-center gap-1.5 ${linkClass}`}
-                      aria-label="X Twitter Profile"
-                    >
-                      <FaXTwitter className="w-3.5 h-3.5 shrink-0" />
-                      <span>X</span>
-                    </a>
-                  )}
+                  ))}
                 </div>
               </div>
 

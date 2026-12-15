@@ -4,15 +4,66 @@ import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { FaLinkedinIn, FaGithub, FaInstagram } from 'react-icons/fa6';
+import { FaLinkedinIn, FaGithub, FaInstagram, FaXTwitter, FaMedium, FaDev } from 'react-icons/fa6';
 import { ArrowUpRight, ShieldCheck, Sparkles } from 'lucide-react';
 
 export default function AuthorBio({ customAuthor, author, settings }) {
   const authorName = customAuthor || (author ? `${author.firstName} ${author.lastName}`.trim() : 'Subham Sarkar');
+  const isPrimaryAuthor = !customAuthor || customAuthor.trim() === 'Subham Sarkar' || customAuthor.trim() === 'Subham';
   const addressText = settings?.address || 'Barrackpore, Kolkata -700122, INDIA';
   const linkedinUrl = settings?.linkedin || 'https://linkedin.com/in/subhamsarkar99';
   const githubUrl = settings?.github || 'https://github.com/piratecodes';
   const instagramUrl = settings?.instagram || 'https://instagram.com/subhamsarkar99';
+  const twitterUrl = settings?.twitter || settings?.x;
+  const mediumUrl = settings?.medium;
+  const devtoUrl = settings?.devto;
+
+  const socialChannels = isPrimaryAuthor
+    ? [
+        {
+          key: 'linkedin',
+          href: linkedinUrl,
+          label: 'Subham Sarkar on LinkedIn',
+          Icon: FaLinkedinIn,
+          hoverClass: 'hover:bg-[#0077b5] hover:border-[#0077b5]',
+        },
+        {
+          key: 'github',
+          href: githubUrl,
+          label: 'Subham Sarkar on GitHub',
+          Icon: FaGithub,
+          hoverClass: 'hover:bg-[#24292e] hover:border-[#24292e]',
+        },
+        {
+          key: 'twitter',
+          href: twitterUrl,
+          label: 'Subham Sarkar on X',
+          Icon: FaXTwitter,
+          hoverClass: 'hover:bg-[#111111] hover:border-[#111111]',
+        },
+        {
+          key: 'instagram',
+          href: instagramUrl,
+          label: 'Subham Sarkar on Instagram',
+          Icon: FaInstagram,
+          hoverClass: 'hover:bg-linear-to-tr hover:from-[#f09433] hover:via-[#dc2743] hover:to-[#bc1888] hover:border-transparent',
+        },
+        {
+          key: 'medium',
+          href: mediumUrl,
+          label: 'Subham Sarkar on Medium',
+          Icon: FaMedium,
+          hoverClass: 'hover:bg-[#000000] hover:border-[#000000]',
+        },
+        {
+          key: 'devto',
+          href: devtoUrl,
+          label: 'Subham Sarkar on Dev.to',
+          Icon: FaDev,
+          hoverClass: 'hover:bg-[#0a0a0a] hover:border-[#0a0a0a]',
+        },
+      ].filter((item) => Boolean(item.href))
+    : [];
 
   return (
     <motion.aside
@@ -107,42 +158,25 @@ export default function AuthorBio({ customAuthor, author, settings }) {
             <div className="flex flex-wrap items-center justify-between gap-4">
 
               {/* Social Channels with rel="author" & itemProp="sameAs" */}
-              <div className="flex items-center gap-2.5 mx-auto md:mx-0">
-                <span className="text-[11px] font-mono uppercase tracking-widest text-secondary mr-1">Connect:</span>
+              {socialChannels.length > 0 && (
+                <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 mx-auto md:mx-0">
+                  <span className="text-[11px] font-mono uppercase tracking-widest text-secondary mr-1">Connect:</span>
 
-                <a
-                  itemProp="sameAs"
-                  rel="author noopener noreferrer"
-                  href={linkedinUrl}
-                  target="_blank"
-                  aria-label="Subham Sarkar on LinkedIn"
-                  className="w-9 h-9 rounded-xl bg-surface-container/60 hover:bg-[#0077b5] hover:text-white border border-surface-container-highest hover:border-[#0077b5] text-secondary flex items-center justify-center transition-all duration-300 hover:scale-110 shadow-sm"
-                >
-                  <FaLinkedinIn className="w-4 h-4" />
-                </a>
-
-                <a
-                  itemProp="sameAs"
-                  rel="author noopener noreferrer"
-                  href={githubUrl}
-                  target="_blank"
-                  aria-label="Subham Sarkar on GitHub"
-                  className="w-9 h-9 rounded-xl bg-surface-container/60 hover:bg-[#24292e] hover:text-white border border-surface-container-highest hover:border-[#24292e] text-secondary flex items-center justify-center transition-all duration-300 hover:scale-110 shadow-sm"
-                >
-                  <FaGithub className="w-4 h-4" />
-                </a>
-
-                <a
-                  itemProp="sameAs"
-                  rel="author noopener noreferrer"
-                  href={instagramUrl}
-                  target="_blank"
-                  aria-label="Subham Sarkar on Instagram"
-                  className="w-9 h-9 rounded-xl bg-surface-container/60 hover:bg-linear-to-tr hover:from-[#f09433] hover:via-[#dc2743] hover:to-[#bc1888] hover:text-white border border-surface-container-highest hover:border-transparent text-secondary flex items-center justify-center transition-all duration-300 hover:scale-110 shadow-sm"
-                >
-                  <FaInstagram className="w-4 h-4" />
-                </a>
-              </div>
+                  {socialChannels.map(({ key, href, label, Icon, hoverClass }) => (
+                    <a
+                      key={key}
+                      itemProp="sameAs"
+                      rel="author noopener noreferrer"
+                      href={href}
+                      target="_blank"
+                      aria-label={label}
+                      className={`w-9 h-9 rounded-xl bg-surface-container/60 hover:text-white border border-surface-container-highest text-secondary flex items-center justify-center transition-all duration-300 hover:scale-110 shadow-sm ${hoverClass}`}
+                    >
+                      <Icon className="w-4 h-4" />
+                    </a>
+                  ))}
+                </div>
+              )}
 
               {/* Consultation CTA Button */}
               <Link
