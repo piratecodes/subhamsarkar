@@ -53,7 +53,6 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
   const [editorContent, setEditorContent] = useState('');
   const editorRef = useRef(null);
   const liveContentRef = useRef('');
-  const [popupRootEl, setPopupRootEl] = useState(null);
 
   const filteredCategories = query === '' 
     ? existingCategories 
@@ -354,7 +353,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
         toast.error(e?.message || 'Image upload failed');
       },
     },
-    popupRoot: popupRootEl || (typeof document !== 'undefined' ? document.body : null),
+    popupRoot: typeof document !== 'undefined' ? document.body : null,
     toolbarAdaptive: false, // dYOY FIX: Prevents toolbar buttons from vanishing when resizing/toggling code view!
     showTooltip: true,
     
@@ -372,7 +371,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
       'align', 'undo', 'redo', '|',
       'find', 'source', 'fullsize', 'preview', 'print'
     ]
-  }), [popupRootEl]);
+  }), []);
 
     const minimalJoditConfig = useMemo(() => ({
     readonly: false,
@@ -380,9 +379,9 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
     height: 500,
     toolbarAdaptive: true,
     useNativeTooltip: true,
-    popupRoot: popupRootEl || (typeof document !== 'undefined' ? document.body : null),
+    popupRoot: typeof document !== 'undefined' ? document.body : null,
     buttons: ['bold', 'italic', 'underline', '|', 'ul', 'ol', 'link', 'source']
-  }), [popupRootEl]);
+  }), []);
 
   const handleSave = async () => {
     if (!formData.title || !formData.slug) {
@@ -534,7 +533,16 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
   return (
     <>
     <Transition show={isOpen} as={Fragment}>
-      <Dialog as="div" className="relative z-50" onClose={handleDrawerClose}>
+      <Dialog
+        as="div"
+        className="relative z-50"
+        onClose={() => {
+          if (typeof document !== 'undefined' && document.querySelector('.jodit-dialog_active_true')) {
+            return;
+          }
+          handleDrawerClose();
+        }}
+      >
         <TransitionChild
           as={Fragment}
           enter="ease-in-out duration-300"
@@ -560,7 +568,6 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
                 leaveTo="translate-x-full"
               >
                 <DialogPanel className="pointer-events-auto w-full max-w-4xl bg-surface shadow-2xl flex flex-col h-full">
-                  <div ref={setPopupRootEl} className="relative z-[60]" />
                   
                   {/* Header */}
                   <div className="relative px-8 py-8 bg-surface-container-lowest border-b border-outline/10 flex items-center justify-between shrink-0 overflow-hidden group/header">
