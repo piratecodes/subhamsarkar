@@ -535,7 +535,6 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
     <>
     <Transition show={isOpen} as={Fragment}>
       <Dialog as="div" className="relative z-50" onClose={handleDrawerClose}>
-        <div ref={setPopupRootEl} className="relative z-[60]" />
         <TransitionChild
           as={Fragment}
           enter="ease-in-out duration-300"
@@ -561,6 +560,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
                 leaveTo="translate-x-full"
               >
                 <DialogPanel className="pointer-events-auto w-full max-w-4xl bg-surface shadow-2xl flex flex-col h-full">
+                  <div ref={setPopupRootEl} className="relative z-[60]" />
                   
                   {/* Header */}
                   <div className="relative px-8 py-8 bg-surface-container-lowest border-b border-outline/10 flex items-center justify-between shrink-0 overflow-hidden group/header">
