@@ -334,6 +334,26 @@ body{
   height: auto;
 }
 
+.insight-content .insight-image-figure {
+  margin: 1.5rem 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.insight-content .insight-image-figure img {
+  margin: 0 !important;
+}
+
+.insight-content .insight-image-caption {
+  margin-top: 0.625rem;
+  text-align: center;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-secondary);
+  font-style: italic;
+}
+
 .insight-content iframe,
 .insight-content video {
   max-width: 100%;

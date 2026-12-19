@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild, Combobox, ComboboxInput, ComboboxButton, ComboboxOptions, ComboboxOption, Switch } from '@headlessui/react';
-import { Fragment, useRef, useState, useEffect, useMemo } from 'react';
+import { Fragment, useRef, useState, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Save, Loader2, Image as ImageIcon, Plus, Trash2, FileText, Settings, Code, Link as LinkIcon, Unlink, RotateCcw, ChevronsUpDown, Check, Edit3, Radio } from 'lucide-react';
 import { createInsight, updateInsight, getInsightCategories, getInsightByCategory } from '@/actions/insights';
@@ -53,6 +53,9 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
   const [editorContent, setEditorContent] = useState('');
   const editorRef = useRef(null);
   const liveContentRef = useRef('');
+  const handleEditorRef = useCallback((instance) => {
+    editorRef.current = instance;
+  }, []);
 
   const filteredCategories = query === '' 
     ? existingCategories 
@@ -892,13 +895,15 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
                           <label className="block text-sm font-bold text-on-surface mb-3">Main Content</label>
                           <div className="border border-outline/20 rounded-xl overflow-hidden shadow-sm">
                             <JoditEditor
-                              editorRef={instance => { editorRef.current = instance; }}
+                              editorRef={handleEditorRef}
                               value={editorContent}
                               config={joditConfig}
                               onBlur={newContent => {
                                 liveContentRef.current = newContent;
-                                setFormData(prev => ({...prev, content: newContent}));
-                                setEditorContent(newContent);
+                                if (typeof document !== 'undefined' && document.querySelector('.jodit-dialog_active_true')) {
+                                  return;
+                                }
+                                setFormData(prev => (prev.content === newContent ? prev : { ...prev, content: newContent }));
                               }}
                               onChange={newContent => {
                                 liveContentRef.current = newContent;

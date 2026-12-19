@@ -24,6 +24,22 @@ function escapeHtmlAttr(value) {
     .replace(/>/g, '&gt;');
 }
 
+function decodeBasicEntities(value) {
+  return String(value || '')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+function escapeHtmlText(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 function formatInsightContent(html, fallbackTitle) {
   if (!html || typeof html !== 'string') return '';
   const safeFallback = escapeHtmlAttr(fallbackTitle || 'Insight illustration');
@@ -33,33 +49,43 @@ function formatInsightContent(html, fallbackTitle) {
     return `<div class="table-responsive-wrapper">${match}</div>`;
   });
 
-  // 2. Normalize inline <img> tags for SEO & performance (keeps surrounding <a> links intact)
-  output = output.replace(/<img\b([^>]*?)(\s*\/?)>/gi, (match, attrs, closing) => {
-    let nextAttrs = attrs;
-    const altMatch = nextAttrs.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-    const existingAlt = altMatch ? (altMatch[1] ?? altMatch[2] ?? altMatch[3] ?? '').trim() : '';
+  // 2. Normalize inline <img> tags for SEO & performance, and show `title` as caption below image
+  //    (no caption rendered if `title` is empty; `alt` falls back to blog.title)
+  output = output.replace(
+    /(<a\b[^>]*>\s*)?<img\b([^>]*?)(\s*\/?)>(\s*<\/a>)?/gi,
+    (match, openAnchor = '', attrs, closing, closeAnchor = '') => {
+      let nextAttrs = attrs;
+      const altMatch = nextAttrs.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+      const existingAlt = altMatch ? (altMatch[1] ?? altMatch[2] ?? altMatch[3] ?? '').trim() : '';
 
-    if (!existingAlt) {
-      const titleMatch = nextAttrs.match(/\btitle\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-      const existingTitle = titleMatch ? (titleMatch[1] ?? titleMatch[2] ?? titleMatch[3] ?? '').trim() : '';
-      const computedAlt = existingTitle ? escapeHtmlAttr(existingTitle) : safeFallback;
-
-      if (altMatch) {
-        nextAttrs = nextAttrs.replace(/\balt\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, `alt="${computedAlt}"`);
-      } else {
-        nextAttrs += ` alt="${computedAlt}"`;
+      if (!existingAlt) {
+        if (altMatch) {
+          nextAttrs = nextAttrs.replace(/\balt\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, `alt="${safeFallback}"`);
+        } else {
+          nextAttrs += ` alt="${safeFallback}"`;
+        }
       }
-    }
 
-    if (!/\bloading\s*=/i.test(nextAttrs)) {
-      nextAttrs += ' loading="lazy"';
-    }
-    if (!/\bdecoding\s*=/i.test(nextAttrs)) {
-      nextAttrs += ' decoding="async"';
-    }
+      if (!/\bloading\s*=/i.test(nextAttrs)) {
+        nextAttrs += ' loading="lazy"';
+      }
+      if (!/\bdecoding\s*=/i.test(nextAttrs)) {
+        nextAttrs += ' decoding="async"';
+      }
 
-    return `<img${nextAttrs}${closing}>`;
-  });
+      const imgHtml = `<img${nextAttrs}${closing}>`;
+      const wrappedMedia = openAnchor && closeAnchor ? `${openAnchor}${imgHtml}${closeAnchor}` : `${openAnchor}${imgHtml}`;
+
+      const titleMatch = nextAttrs.match(/\btitle\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+      const rawTitle = titleMatch ? (titleMatch[1] ?? titleMatch[2] ?? titleMatch[3] ?? '').trim() : '';
+      if (!rawTitle) {
+        return wrappedMedia;
+      }
+
+      const captionText = escapeHtmlText(decodeBasicEntities(rawTitle));
+      return `<figure class="insight-image-figure">${wrappedMedia}<figcaption class="insight-image-caption">${captionText}</figcaption></figure>`;
+    }
+  );
 
   // 3. Add lazy-loading and fallback accessible title to embedded video iframes
   output = output.replace(/<iframe\b([^>]*?)>/gi, (match, attrs) => {
