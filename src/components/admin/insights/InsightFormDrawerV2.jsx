@@ -52,6 +52,8 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
   
   const [editorContent, setEditorContent] = useState('');
   const editorRef = useRef(null);
+  const liveContentRef = useRef('');
+  const [popupRootEl, setPopupRootEl] = useState(null);
 
   const filteredCategories = query === '' 
     ? existingCategories 
@@ -175,6 +177,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
         slug: true
       });
       setEditorContent(insight.content || '');
+      liveContentRef.current = insight.content || '';
       setActiveTab('basic');
     } else if (isOpen) {
       setFormData(defaultFormData);
@@ -186,6 +189,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
         slug: false
       });
       setEditorContent('');
+      liveContentRef.current = '';
       setActiveTab('basic');
     } else {
       setTouchedFields(prev => (
@@ -264,7 +268,26 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
     });
   }, [isOpen, currentSessionId, formData.title, formData.excerpt, formData.content, formData.coverImage, formData.slug, formData.category, formData.customAuthor, formData.seoCanonicalUrl, formData.seoMetaTitle, formData.seoMetaDescription, formData.seoMetaKeywords, touchedFields, insight]);
 
-    const joditConfig = useMemo(() => ({
+  // Keep Jodit Image Properties Title & Alt inputs synced on every keystroke
+  // because Jodit v5 only watches the DOM `change` event (blur/Enter).
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleImagePropInput = (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      if (!target.closest('.jodit-dialog')) return;
+      const cls = target.className || '';
+      if (cls.includes('imageTitle') || cls.includes('imageAlt')) {
+        target.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    };
+
+    document.addEventListener('input', handleImagePropInput, true);
+    return () => document.removeEventListener('input', handleImagePropInput, true);
+  }, [isOpen]);
+
+  const joditConfig = useMemo(() => ({
     readonly: false,
     placeholder: 'Start writing your insight...',
     height: 600,
@@ -331,7 +354,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
         toast.error(e?.message || 'Image upload failed');
       },
     },
-    popupRoot: typeof document !== 'undefined' ? document.body : null,
+    popupRoot: popupRootEl || (typeof document !== 'undefined' ? document.body : null),
     toolbarAdaptive: false, // dYOY FIX: Prevents toolbar buttons from vanishing when resizing/toggling code view!
     showTooltip: true,
     
@@ -349,7 +372,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
       'align', 'undo', 'redo', '|',
       'find', 'source', 'fullsize', 'preview', 'print'
     ]
-  }), []);
+  }), [popupRootEl]);
 
     const minimalJoditConfig = useMemo(() => ({
     readonly: false,
@@ -357,9 +380,9 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
     height: 500,
     toolbarAdaptive: true,
     useNativeTooltip: true,
-    popupRoot: typeof document !== 'undefined' ? document.body : null,
+    popupRoot: popupRootEl || (typeof document !== 'undefined' ? document.body : null),
     buttons: ['bold', 'italic', 'underline', '|', 'ul', 'ol', 'link', 'source']
-  }), []);
+  }), [popupRootEl]);
 
   const handleSave = async () => {
     if (!formData.title || !formData.slug) {
@@ -367,26 +390,34 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
       setActiveTab('basic');
       return;
     }
+
+    const latestContent =
+      activeTab === 'content' && editorRef.current && typeof editorRef.current.value === 'string'
+        ? editorRef.current.value
+        : (liveContentRef.current || formData.content);
+    const savePayload = { ...formData, content: latestContent };
+    liveContentRef.current = latestContent;
+    setFormData(prev => (prev.content === latestContent ? prev : { ...prev, content: latestContent }));
     
     setIsLoading(true);
     try {
       let res;
       if (insight) {
-        res = await updateInsight(insight.id, formData);
+        res = await updateInsight(insight.id, savePayload);
       } else {
-        res = await createInsight(formData);
+        res = await createInsight(savePayload);
       }
       
       if (res.success) {
         toast.success(insight ? 'Insight updated!' : 'Insight created!');
         
-        if (broadcastOnPublish && formData.isPublished && !insight) {
-          const strippedContent = formData.content.replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
+        if (broadcastOnPublish && savePayload.isPublished && !insight) {
+          const strippedContent = (savePayload.content || '').replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
           const fallbackExcerpt = strippedContent.split(' ').slice(0, 20).join(' ') + '...';
-          const notificationExcerpt = formData.excerpt || fallbackExcerpt;
-          const targetUrl = `https://subhamsarkar.dev/insights/${formData.slug}`;
+          const notificationExcerpt = savePayload.excerpt || fallbackExcerpt;
+          const targetUrl = `https://subhamsarkar.dev/insights/${savePayload.slug}`;
           
-          await broadcastPushNotification(`New Insight: ${formData.title}`, notificationExcerpt, targetUrl, formData.coverImage, false);
+          await broadcastPushNotification(`New Insight: ${savePayload.title}`, notificationExcerpt, targetUrl, savePayload.coverImage, false);
           toast.success("Broadcast sent to all subscribers!");
         }
 
@@ -504,6 +535,7 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
     <>
     <Transition show={isOpen} as={Fragment}>
       <Dialog as="div" className="relative z-50" onClose={handleDrawerClose}>
+        <div ref={setPopupRootEl} className="relative z-[60]" />
         <TransitionChild
           as={Fragment}
           enter="ease-in-out duration-300"
@@ -853,14 +885,17 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
                           <label className="block text-sm font-bold text-on-surface mb-3">Main Content</label>
                           <div className="border border-outline/20 rounded-xl overflow-hidden shadow-sm">
                             <JoditEditor
-                              ref={editorRef}
+                              editorRef={instance => { editorRef.current = instance; }}
                               value={editorContent}
                               config={joditConfig}
                               onBlur={newContent => {
+                                liveContentRef.current = newContent;
                                 setFormData(prev => ({...prev, content: newContent}));
                                 setEditorContent(newContent);
                               }}
-                              onChange={() => {}} 
+                              onChange={newContent => {
+                                liveContentRef.current = newContent;
+                              }} 
                             />
                           </div>
                         </motion.div>
