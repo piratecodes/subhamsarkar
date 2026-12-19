@@ -269,7 +269,68 @@ export default function InsightFormDrawerV2({ isOpen, onClose, insight, onSucces
     placeholder: 'Start writing your insight...',
     height: 600,
     enableDragAndDropFileToEditor: true,
-    uploader: { insertImageAsBase64URI: true }, // Simple base64 for inline images
+    uploader: {
+      insertImageAsBase64URI: false,
+      imagesExtensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'],
+      customUploadFunction: async (requestData, showProgress) => {
+        try {
+          const uploadedUrls = [];
+          const messages = [];
+          const entries = requestData instanceof FormData ? Array.from(requestData.entries()) : [];
+          const fileEntries = entries.filter(([, value]) => typeof File !== 'undefined' && value instanceof File);
+
+          if (fileEntries.length === 0) {
+            return { success: false, time: new Date().toISOString(), data: { files: [], baseurl: '', messages: ['No image file detected.'] } };
+          }
+
+          showProgress(20);
+          for (let i = 0; i < fileEntries.length; i++) {
+            const [, file] = fileEntries[i];
+            const uploadForm = new FormData();
+            uploadForm.append('file', file);
+            uploadForm.append('folder', 'insights');
+
+            const res = await uploadMedia(uploadForm);
+            if (res?.success && res.url) {
+              uploadedUrls.push(res.url);
+            } else {
+              messages.push(res?.error || `Failed to upload ${file.name}`);
+            }
+            showProgress(Math.round(((i + 1) / fileEntries.length) * 100));
+          }
+
+          if (uploadedUrls.length === 0) {
+            const errMsg = messages.join(' ') || 'Image upload failed';
+            toast.error(errMsg);
+            return { success: false, time: new Date().toISOString(), data: { files: [], baseurl: '', messages: [errMsg] } };
+          }
+
+          if (messages.length > 0) {
+            toast.error(messages.join(' '));
+          } else {
+            toast.success(uploadedUrls.length > 1 ? 'Images uploaded to CDN!' : 'Image uploaded to CDN!');
+          }
+
+          return {
+            success: true,
+            time: new Date().toISOString(),
+            data: {
+              files: uploadedUrls,
+              baseurl: '',
+              isImages: uploadedUrls.map(() => true),
+              messages,
+            },
+          };
+        } catch (err) {
+          const errMsg = err?.message || 'Image upload failed';
+          toast.error(errMsg);
+          return { success: false, time: new Date().toISOString(), data: { files: [], baseurl: '', messages: [errMsg] } };
+        }
+      },
+      defaultHandlerError: (e) => {
+        toast.error(e?.message || 'Image upload failed');
+      },
+    },
     popupRoot: typeof document !== 'undefined' ? document.body : null,
     toolbarAdaptive: false, // dYOY FIX: Prevents toolbar buttons from vanishing when resizing/toggling code view!
     showTooltip: true,

@@ -15,6 +15,73 @@ import JsonLd from "@/components/seo/JsonLd";
 import { resolveInsightJsonLd } from "@/lib/schema/insight";
 
 export const revalidate = 300;
+
+function escapeHtmlAttr(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function formatInsightContent(html, fallbackTitle) {
+  if (!html || typeof html !== 'string') return '';
+  const safeFallback = escapeHtmlAttr(fallbackTitle || 'Insight illustration');
+
+  // 1. Wrap tables in responsive container
+  let output = html.replace(/<table(?:\s+[^>]*)?>[\s\S]*?<\/table>/gi, (match) => {
+    return `<div class="table-responsive-wrapper">${match}</div>`;
+  });
+
+  // 2. Normalize inline <img> tags for SEO & performance (keeps surrounding <a> links intact)
+  output = output.replace(/<img\b([^>]*?)(\s*\/?)>/gi, (match, attrs, closing) => {
+    let nextAttrs = attrs;
+    const altMatch = nextAttrs.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    const existingAlt = altMatch ? (altMatch[1] ?? altMatch[2] ?? altMatch[3] ?? '').trim() : '';
+
+    if (!existingAlt) {
+      const titleMatch = nextAttrs.match(/\btitle\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+      const existingTitle = titleMatch ? (titleMatch[1] ?? titleMatch[2] ?? titleMatch[3] ?? '').trim() : '';
+      const computedAlt = existingTitle ? escapeHtmlAttr(existingTitle) : safeFallback;
+
+      if (altMatch) {
+        nextAttrs = nextAttrs.replace(/\balt\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, `alt="${computedAlt}"`);
+      } else {
+        nextAttrs += ` alt="${computedAlt}"`;
+      }
+    }
+
+    if (!/\bloading\s*=/i.test(nextAttrs)) {
+      nextAttrs += ' loading="lazy"';
+    }
+    if (!/\bdecoding\s*=/i.test(nextAttrs)) {
+      nextAttrs += ' decoding="async"';
+    }
+
+    return `<img${nextAttrs}${closing}>`;
+  });
+
+  // 3. Add lazy-loading and fallback accessible title to embedded video iframes
+  output = output.replace(/<iframe\b([^>]*?)>/gi, (match, attrs) => {
+    let nextAttrs = attrs;
+    if (!/\bloading\s*=/i.test(nextAttrs)) {
+      nextAttrs += ' loading="lazy"';
+    }
+    const titleMatch = nextAttrs.match(/\btitle\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    const existingTitle = titleMatch ? (titleMatch[1] ?? titleMatch[2] ?? titleMatch[3] ?? '').trim() : '';
+    if (!existingTitle) {
+      const videoTitle = escapeHtmlAttr(fallbackTitle ? `${fallbackTitle} video` : 'Embedded video');
+      if (titleMatch) {
+        nextAttrs = nextAttrs.replace(/\btitle\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, `title="${videoTitle}"`);
+      } else {
+        nextAttrs += ` title="${videoTitle}"`;
+      }
+    }
+    return `<iframe${nextAttrs}>`;
+  });
+
+  return output;
+}
 // 1. DYNAMIC METADATA ENGINE
 export async function generateMetadata({ params }) {
   const resolvedParams = await params;
@@ -100,12 +167,8 @@ export default async function SingleBlogPage({ params }) {
   // Build server-side JSON-LD Schema (@graph + auto-merged FAQPage from blog.faqs)
   const schema = resolveInsightJsonLd(blog);
 
-  // Format content to wrap any tables in responsive container
-  const formattedContent = blog.content
-    ? blog.content.replace(/<table(?:\s+[^>]*)?>[\s\S]*?<\/table>/gi, (match) => {
-      return `<div class="table-responsive-wrapper">${match}</div>`;
-    })
-    : '';
+  // Format content: responsive tables, SEO image attributes, lazy video iframes
+  const formattedContent = formatInsightContent(blog.content, blog.title);
 
   return (
     <main className="min-h-screen pt-2 pb-12">
@@ -188,7 +251,7 @@ export default async function SingleBlogPage({ params }) {
             <GlareHover glareColor="#953918" glareOpacity={0.3} glareAngle={-30} glareSize={300} transitionDuration={800} playOnce={false} className="w-full h-auto rounded-[2.5rem] overflow-hidden shadow-2xl border border-surface-container-highest/50 block relative z-10" >
               <Image
                 src={blog.coverImage}
-                alt={blog.title}
+                alt={blog.coverImageAlt || blog.title}
                 width={0} height={0} sizes="100vw" style={{ width: '100%', height: 'auto' }}
                 priority
                 className="object-contain hover:scale-[1.03] transition-transform duration-700 ease-out"
@@ -245,7 +308,7 @@ export default async function SingleBlogPage({ params }) {
                   <div className="relative h-48 w-full overflow-hidden">
                     <Image
                       src={similar.coverImage || '/default-placeholder.png'}
-                      alt={similar.title}
+                      alt={similar.coverImageAlt || similar.title}
                       fill
                       sizes="(max-width: 768px) 100vw, 33vw"
                       className="object-cover group-hover:scale-105 transition-transform duration-700 ease-in-out"

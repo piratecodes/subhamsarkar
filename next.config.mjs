@@ -10,7 +10,8 @@ const ContentSecurityPolicy = `
   connect-src 'self' https: wss: ws: https://www.google-analytics.com https://analytics.google.com https://stats.g.doubleclick.net https://cloudflareinsights.com https://*.apollo.io https://assets.apollo.io https://app.apollo.io https://*.clarity.ms https://c.bing.com;
   worker-src 'self' blob:;
   child-src 'self' blob:;
-  frame-src 'self' https://www.googletagmanager.com https://tagassistant.google.com;
+  media-src 'self' https: blob: data:;
+  frame-src 'self' https://www.googletagmanager.com https://tagassistant.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com;
   object-src 'none';
   base-uri 'self';
   form-action 'self';

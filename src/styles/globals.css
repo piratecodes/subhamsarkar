@@ -328,6 +328,23 @@ body{
   text-decoration-color: var(--color-primary-container) !important;
   opacity: 0.8 !important;
 }
+
+.insight-content img {
+  max-width: 100%;
+  height: auto;
+}
+
+.insight-content iframe,
+.insight-content video {
+  max-width: 100%;
+  border-radius: 1rem;
+}
+
+.insight-content iframe {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+}
 @keyframes fade-in-right {
   from { opacity: 0; transform: translateX(-20px); }
   to { opacity: 1; transform: translateX(0); }
