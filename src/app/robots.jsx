@@ -15,7 +15,8 @@ export default function robots() {
         'AdsBot-Google', 
         'Googlebot-Image', 
         'Googlebot-News', 
-        'Googlebot-Video'
+        'Googlebot-Video',
+        'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Applebot-Extended', 'Meta-ExternalAgent', 'Amazonbot'
       ],
       allow: '/',
       disallow: [
@@ -24,9 +25,9 @@ export default function robots() {
         '/api/',
         '/cdn-cgi/',
         '/~subhamsarkar.dev/',
-        '/api/internal/prisma-studio',
-        '/api/internal/config-export',
-        '/dashboard/analytics/raw',
+        '/api',
+        '/dashboard',
+        '/*?utm_'
       ],
     },
     sitemap: [
